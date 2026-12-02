@@ -1,12 +1,12 @@
 # Linux Sentinel Roadmap
 
-**Current status:** Early development. Arch Linux and CachyOS are the first platform targets. The Rust CLI, validated configuration, typed authentication events, offline journal parser/replay, and first SSH failure-burst rule are implemented on `feat/rust-foundation`. Live collection and FIM are not implemented.
+**Current status:** Early development. Arch Linux and CachyOS are the first platform targets. The Rust CLI, validated configuration, typed authentication events, offline journal parser/replay, SSH failure-burst rule, and read-only live journald follow mode are implemented on `feat/rust-foundation`. Clean-install permission validation and FIM remain pending.
 
 ## Phase 0 — Platform and threat-model decisions
 
 - [x] Select first supported distributions: Arch Linux and CachyOS (systemd-based).
 - [ ] Define the unprivileged execution model and required group/capabilities.
-- [x] Identify the initial authentication source format: journald JSON export for parser/replay.
+- [x] Identify the initial authentication source format: journald JSON.
 - [ ] Verify live journal access and permission behaviour on clean Arch and CachyOS installs.
 - [ ] Define default watched paths and user-configurable paths.
 - [ ] Define retention, storage limits, and local data permissions.
@@ -23,10 +23,11 @@
 - [x] Add a read-only status command.
 - [x] Define configurable event-size and queue-capacity bounds.
 - [x] Add offline journald JSON fixture replay with bounded record reading.
-- [ ] Define typed evidence, alert, and collector-health structures.
-- [ ] Enforce bounded queues in a live event pipeline.
+- [x] Define typed alert structures.
+- [x] Add bounded channel between live journal reader and parser.
+- [ ] Define collector-health structures and persistent dropped-event counters.
 
-**Acceptance gate:** configuration and event schemas validate correctly; replay works without root; CI checks pass; event processing enforces configured bounds.
+**Acceptance gate:** configuration and event schemas validate correctly; replay and live watcher work without root where journal ACLs permit; CI checks pass; event processing enforces configured bounds.
 
 ## Phase 2 — Authentication collector and rules
 
@@ -36,11 +37,12 @@
 - [x] Implement event-time SSH authentication failure burst detection per source address.
 - [x] Add threshold, source-separation, success-exclusion, event-order, and window-expiry tests.
 - [x] Add CLI analysis command with configurable threshold and time window.
-- [ ] Implement live journald ingestion for Arch Linux and CachyOS.
-- [ ] Add additional detection rules and benign/negative fixtures per rule.
+- [x] Implement read-only live journald follow mode using a fixed journalctl command (no shell).
+- [ ] Validate live collector permissions, shutdown, and failure modes on Arch Linux and CachyOS.
+- [ ] Add live SSH detection output and additional rules with benign/negative fixtures.
 - [ ] Track live collector health and dropped-event counters.
 
-**Acceptance gate:** fixture produces expected alert; benign fixture does not; malformed log input does not crash the process; live collector permissions and failure modes are documented.
+**Acceptance gate:** fixture produces expected alert; benign fixture does not; malformed log input does not crash the process; live collector permissions and failure modes are documented and verified.
 
 ## Phase 3 — File integrity
 
