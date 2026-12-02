@@ -1,54 +1,53 @@
 <h1 align="center">Linux Sentinel</h1>
 <p align="center"><strong>Host signals. Local evidence. Explainable alerts.</strong></p>
-<p align="center"><sub>PLANNING · NOT IMPLEMENTED</sub></p>
-<p align="center">
-  <img src="https://img.shields.io/badge/Rust-DEA584?style=for-the-badge&labelColor=20232a&logo=rust&logoColor=white" alt="Rust" />
-  <img src="https://img.shields.io/badge/journald-10B981?style=for-the-badge&labelColor=20232a" alt="journald" />
-  <img src="https://img.shields.io/badge/SQLite_%C2%B7_Planned-3977C3?style=for-the-badge&labelColor=20232a&logo=sqlite&logoColor=white" alt="SQLite · Planned" />
-  <img src="https://img.shields.io/badge/File_Integrity_Monitoring-38BDF8?style=for-the-badge&labelColor=20232a" alt="File Integrity Monitoring" />
-</p>
+<p align="center"><sub>EARLY DEVELOPMENT · COLLECTORS NOT YET IMPLEMENTED</sub></p>
 
-A planned, lightweight Rust host monitor for Linux authentication visibility and configured file-integrity checks. The initial design prioritises local evidence, bounded storage and transparent rules.
-## First release
+A lightweight, local-first Rust project for Linux host security visibility. Version 1 is scoped to authentication monitoring and explicitly configured file-integrity checks.
 
-### Authentication events
+## Current implementation
 
-The initial collector is intended to read selected journald/authentication records, identify useful SSH authentication and account/privilege events, and preserve timestamps and source references. Parser and rule tests should be replayable from fixtures without root privileges.
+The `feat/rust-foundation` branch contains the initial Rust CLI and configuration foundation:
 
-### File integrity
+- Read-only `status` command.
+- Strict, versioned TOML configuration parsing.
+- Validation for absolute paths and bounded event/queue settings.
+- Journald and file-integrity collector settings, disabled by default.
+- Initial unit tests and GitHub Actions checks.
 
-The first file monitor will watch an explicit list of configured paths. A baseline will record file metadata and a bounded cryptographic hash. Changes, additions and removals will be reported; refreshing a baseline must be an explicit operator action.
+**Important:** Linux Sentinel does not collect host events yet. The collector settings are configuration scaffolding, not functioning monitoring features.
 
-### Detection output
+## Build and run
 
-Rules will be readable and versioned. Each rule should have positive and negative fixtures, a stable ID and evidence that supports the alert. ATT&CK references will be included only where verified.
+Requires Rust 1.85 or newer.
 
-## Proposed data path
-
-```text
-journald / auth records ─┐
-                         ├─> typed events ─> normalisation ─> bounded store
-configured file paths ──┘                                  └─> rules ─> alerts
+```bash
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets --all-features
+cargo run -- status
+cargo run -- config check --path config/example.toml
 ```
 
-Collectors should be independently configurable and report their own health. A failed collector must not silently disable another source.
+## Version 1 scope
 
-## Technology direction
+### Authentication visibility
+Read selected authentication records from the chosen platform's supported event source. Initial detection targets include SSH authentication and account/privilege events. Parsing and rules must be replayable from fixtures without root privileges.
 
-- Rust for collectors, processing and CLI.
-- SQLite for local event and alert storage with retention limits.
-- journald/auth logs as initial event sources.
-- Filesystem notifications plus periodic verification for integrity checks.
-- Cargo tests for unit and integration coverage.
+### File integrity monitoring
+Monitor only explicitly configured paths. Establish a metadata and cryptographic-hash baseline, detect changes/additions/removals, and require an explicit operator action to create or refresh a baseline.
 
-Exact crate choices and supported distribution versions will be verified during implementation.
+### Explainable alerts
+Rules must be deterministic, versioned, and backed by evidence. Every rule needs positive and benign/negative fixtures. ATT&CK mappings will be included only when verified.
 
-## Beyond the first release
+## Safety principles
 
-Process-tree monitoring, persistence inventory, auditd, eBPF, network telemetry, dashboards and automated response are outside the initial release.
+- Unprivileged operation by default; document each permission required by a collector.
+- Collectors are independently configurable and expose health.
+- No telemetry upload by default.
+- Bounded input sizes, queues, database growth, and retention.
+- Restrictive permissions for local evidence.
+- No automatic remediation, quarantine, deletion, or service modification.
 
-## Host safety
+## Development status
 
-Run unprivileged by default and document the exact permissions each collector needs. Do not upload telemetry by default. Bound queues, event sizes, database growth and retention. Store evidence with restrictive permissions. No automatic deletion, quarantine, service disabling or system modification is planned.
-
-See [ROADMAP.md](ROADMAP.md) for implementation gates.
+See [ROADMAP.md](ROADMAP.md) for phase gates and [docs/architecture.md](docs/architecture.md) for current architectural invariants. The initial supported distribution and authentication-source matrix are still Phase 0 decisions.
