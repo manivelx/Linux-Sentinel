@@ -20,7 +20,7 @@ pub struct SentinelConfig {
     pub collectors: CollectorsConfig,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct RuntimeConfig {
     pub data_dir: PathBuf,
@@ -45,32 +45,17 @@ pub struct CollectorsConfig {
     pub file_integrity: FileIntegrityConfig,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct JournaldConfig {
     pub enabled: bool,
 }
 
-impl Default for JournaldConfig {
-    fn default() -> Self {
-        Self { enabled: false }
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct FileIntegrityConfig {
     pub enabled: bool,
     pub paths: Vec<PathBuf>,
-}
-
-impl Default for FileIntegrityConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            paths: Vec::new(),
-        }
-    }
 }
 
 impl SentinelConfig {
@@ -99,9 +84,7 @@ impl SentinelConfig {
             );
         }
 
-        if !(MIN_QUEUE_CAPACITY..=MAX_QUEUE_CAPACITY)
-            .contains(&self.runtime.queue_capacity)
-        {
+        if !(MIN_QUEUE_CAPACITY..=MAX_QUEUE_CAPACITY).contains(&self.runtime.queue_capacity) {
             bail!(
                 "runtime.queue_capacity must be between {MIN_QUEUE_CAPACITY} and {MAX_QUEUE_CAPACITY}"
             );
@@ -148,7 +131,14 @@ mod tests {
     fn rejects_unknown_schema_version() {
         let mut config = valid_config();
         config.schema_version = 2;
-        assert!(config.validate().unwrap_err().to_string().contains("schema_version"));
+        assert!(valid_config().validate().is_ok());
+        assert!(
+            config
+                .validate()
+                .unwrap_err()
+                .to_string()
+                .contains("schema_version")
+        );
     }
 
     #[test]
