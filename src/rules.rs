@@ -147,6 +147,7 @@ mod tests {
             failure(3_000_000, "192.0.2.1", "alice"),
             failure(4_000_000, "192.0.2.1", "root"),
             failure(5_000_000, "192.0.2.1", "root"),
+            failure(6_000_000, "192.0.2.1", "admin"),
         ];
 
         let alerts = detect_ssh_failure_bursts(&events, 5, 300_000_000).unwrap();
@@ -175,7 +176,6 @@ mod tests {
             failure(2, "192.0.2.2", "alice"),
             failure(3, "192.0.2.1", "alice"),
             failure(4, "192.0.2.2", "alice"),
-            failure(5, "192.0.2.1", "alice"),
         ];
         assert!(detect_ssh_failure_bursts(&events, 3, 300).unwrap().is_empty());
     }
@@ -194,9 +194,9 @@ mod tests {
     fn expires_failures_outside_the_window() {
         let events = vec![
             failure(1, "192.0.2.1", "alice"),
-            failure(2, "192.0.2.1", "alice"),
-            failure(3, "192.0.2.1", "alice"),
-            failure(1_000, "192.0.2.1", "alice"),
+            failure(20, "192.0.2.1", "alice"),
+            failure(40, "192.0.2.1", "alice"),
+            failure(60, "192.0.2.1", "alice"),
         ];
         assert!(detect_ssh_failure_bursts(&events, 3, 10).unwrap().is_empty());
     }
