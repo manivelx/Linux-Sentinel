@@ -1,12 +1,13 @@
-<p align="center"><img src="./logo.svg" width="76" alt="Linux Sentinel host-monitoring mark" /></p>
+<p><img src="./logo.svg" width="48" alt="Linux Sentinel symbol" /></p>
+<h1>Linux Sentinel</h1>
+<p><strong>Host signals. Local evidence. Explainable alerts.</strong></p>
+<p>
+<img src="https://img.shields.io/badge/Rust-DEA584?style=flat-square&labelColor=171717" alt="Rust" />
+<img src="https://img.shields.io/badge/journald-10B981?style=flat-square&labelColor=171717" alt="journald" />
+<img src="https://img.shields.io/badge/File_Integrity-38BDF8?style=flat-square&labelColor=171717" alt="File Integrity" />
+</p>
 
-<h1 align="center">Linux Sentinel</h1>
-<p align="center"><strong>Make host activity visible. Keep the evidence local.</strong></p>
-
-A planned, lightweight Rust host monitor for Linux authentication visibility and configured file-integrity checks.
-
-**Status:** design stage. Collectors, rule engine, storage and CLI are not implemented.
-
+A planned, lightweight Rust host monitor for Linux authentication visibility and configured file-integrity checks. The initial design prioritises local evidence, bounded storage and transparent rules.
 ## First release
 
 ### Authentication events
