@@ -161,7 +161,10 @@ mod tests {
         assert_eq!(alerts[0].rule_id, SSH_FAILURE_BURST_RULE_ID);
         assert_eq!(alerts[0].observed_failures, 5);
         assert_eq!(alerts[0].severity, Severity::Medium);
-        assert_eq!(alerts[0].usernames, vec!["alice", "bob", "root"]);
+        assert_eq!(
+            alerts[0].usernames,
+            vec!["alice".to_owned(), "bob".to_owned(), "root".to_owned()]
+        );
     }
 
     #[test]
