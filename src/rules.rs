@@ -62,12 +62,18 @@ pub fn detect_ssh_failure_bursts(
     let mut alerts = Vec::new();
 
     for event in ordered {
-        let timestamp = event.timestamp_micros.expect("filtered timestamp");
-        let address = event.remote_address.as_ref().expect("filtered address").clone();
+        let (Some(timestamp), Some(address)) =
+            (event.timestamp_micros, event.remote_address.as_ref())
+        else {
+            continue;
+        };
+        let address = address.clone();
         let window = windows.entry(address.clone()).or_default();
 
         while window.front().is_some_and(|oldest| {
-            timestamp.saturating_sub(oldest.timestamp_micros.unwrap_or(timestamp)) > window_micros
+            oldest.timestamp_micros.is_some_and(|old_timestamp| {
+                timestamp.saturating_sub(old_timestamp) > window_micros
+            })
         }) {
             window.pop_front();
         }
