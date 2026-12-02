@@ -1,12 +1,13 @@
 # Linux Sentinel Roadmap
 
-**Current status:** Early development. The Rust CLI/configuration foundation is on `feat/rust-foundation`; host collectors are not implemented.
+**Current status:** Early development. Arch Linux and CachyOS are the first platform targets. The Rust CLI, validated configuration, typed authentication events, and offline journal parser are implemented on `feat/rust-foundation`. Live collection and detection are not implemented.
 
 ## Phase 0 — Platform and threat-model decisions
 
-- [ ] Select the first supported Linux distribution(s) and versions.
+- [x] Select first supported distributions: Arch Linux and CachyOS (systemd-based).
 - [ ] Define the unprivileged execution model and required group/capabilities.
-- [ ] Identify the available authentication event sources on each supported distribution.
+- [x] Identify the initial authentication source format: journald JSON export for parser/replay.
+- [ ] Verify live journal access and permission behaviour on clean Arch and CachyOS installs.
 - [ ] Define default watched paths and user-configurable paths.
 - [ ] Define retention, storage limits, and local data permissions.
 - [ ] Document threat model, out-of-scope behaviour, and known telemetry gaps.
@@ -17,25 +18,28 @@
 
 - [x] Create the initial single-package Rust CLI foundation; split into workspace crates only when justified.
 - [x] Add formatting, linting, unit-test, and CI configuration.
-- [ ] Define typed event, entity, evidence, alert, and configuration structures.
+- [x] Define typed authentication event structures.
 - [x] Add strict, validated TOML configuration.
 - [x] Add a read-only status command.
 - [x] Define configurable event-size and queue-capacity bounds.
-- [ ] Enforce bounded queues in the event pipeline.
+- [x] Add offline journald JSON fixture replay with bounded record reading.
+- [ ] Define typed evidence, alert, and collector-health structures.
+- [ ] Enforce bounded queues in a live event pipeline.
 
-**Acceptance gate:** configuration and event schemas validate correctly; status works without root; CI checks pass; event processing enforces its configured bounds.
+**Acceptance gate:** configuration and event schemas validate correctly; replay works without root; CI checks pass; event processing enforces configured bounds.
 
 ## Phase 2 — Authentication collector and rules
 
-- [ ] Implement journald/authentication log ingestion for the selected platform.
-- [ ] Add fixture replay that does not require root.
-- [ ] Parse selected SSH failed/successful login and privilege/account events.
-- [ ] Implement deterministic match and threshold rules using event time.
-- [ ] Add a small initial rule set.
-- [ ] Add one positive and one benign/negative fixture per rule.
+- [x] Implement offline parsing for selected SSH failed/successful login, invalid-user, and sudo session messages.
+- [x] Add fixture replay that does not require root.
+- [x] Add positive, benign, malformed, and oversized parser tests.
+- [ ] Implement live journald ingestion for Arch Linux and CachyOS.
+- [ ] Add deterministic match and threshold rules using event time.
+- [ ] Add a small initial rule set (including SSH authentication failure bursts).
+- [ ] Add positive and benign/negative fixtures per detection rule.
 - [ ] Track collector health and dropped-event counters.
 
-**Acceptance gate:** a fixture produces the expected alert; benign fixture does not; malformed log input does not crash the process.
+**Acceptance gate:** a fixture produces the expected alert; benign fixture does not; malformed log input does not crash the process; live collector permissions and failure modes are documented.
 
 ## Phase 3 — File integrity
 
@@ -60,7 +64,7 @@
 
 ## Phase 5 — VM validation and benchmarks
 
-- [ ] Run controlled authentication and file-integrity scenarios in an isolated VM.
+- [ ] Run controlled authentication and file-integrity scenarios in isolated Arch and CachyOS VMs.
 - [ ] Run a benign activity period and measure false positives.
 - [ ] Record exactly which event sources and scenarios were exercised.
 - [ ] Measure idle and event-load CPU/RSS.
