@@ -1,10 +1,14 @@
-<p><img src="./logo.svg" width="64" alt="Linux Sentinel symbol" /></p>
-<h1>Linux Sentinel</h1>
-<p><strong>Host signals. Local evidence. Explainable alerts.</strong></p>
-<p>
-<img src="https://img.shields.io/badge/Rust-DEA584?style=flat&labelColor=20232a" alt="Rust" />
-<img src="https://img.shields.io/badge/journald-10B981?style=flat&labelColor=20232a" alt="journald" />
-<img src="https://img.shields.io/badge/File_Integrity-38BDF8?style=flat&labelColor=20232a" alt="File Integrity" />
+<p align="center">
+  <img src="./logo.svg" width="72" height="72" alt="Linux Sentinel host event monitor" />
+</p>
+<h1 align="center">Linux Sentinel</h1>
+<p align="center"><strong>Host signals. Local evidence. Explainable alerts.</strong></p>
+<p align="center"><sub>PLANNING · NOT IMPLEMENTED</sub></p>
+<p align="center">
+  <img src="https://img.shields.io/badge/Rust-DEA584?style=flat-square&labelColor=20232a&logo=rust&logoColor=white" alt="Rust" />
+  <img src="https://img.shields.io/badge/journald-10B981?style=flat-square&labelColor=20232a" alt="journald" />
+  <img src="https://img.shields.io/badge/SQLite_%C2%B7_Planned-3977C3?style=flat-square&labelColor=20232a&logo=sqlite&logoColor=white" alt="SQLite · Planned" />
+  <img src="https://img.shields.io/badge/File_Integrity_Monitoring-38BDF8?style=flat-square&labelColor=20232a" alt="File Integrity Monitoring" />
 </p>
 
 A planned, lightweight Rust host monitor for Linux authentication visibility and configured file-integrity checks. The initial design prioritises local evidence, bounded storage and transparent rules.
