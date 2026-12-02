@@ -6,7 +6,11 @@ use std::{
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use linux_sentinel::{auth::parse_journal_record, config::SentinelConfig};
+use linux_sentinel::{
+    auth::parse_journal_record,
+    config::SentinelConfig,
+    rules::detect_ssh_failure_bursts,
+};
 
 const DEFAULT_MAX_EVENT_BYTES: usize = 65_536;
 
@@ -31,6 +35,21 @@ enum Command {
         /// Newline-delimited journald JSON input.
         #[arg(short, long)]
         input: PathBuf,
+        /// Maximum accepted size of one input record.
+        #[arg(long, default_value_t = DEFAULT_MAX_EVENT_BYTES)]
+        max_event_bytes: usize,
+    },
+    /// Analyse a saved journal export for SSH authentication failure bursts.
+    DetectAuth {
+        /// Newline-delimited journald JSON input.
+        #[arg(short, long)]
+        input: PathBuf,
+        /// Number of failed SSH logins from one address needed to alert.
+        #[arg(long, default_value_t = 5)]
+        threshold: usize,
+        /// Rolling event-time window in seconds.
+        #[arg(long, default_value_t = 300)]
+        window_seconds: u64,
         /// Maximum accepted size of one input record.
         #[arg(long, default_value_t = DEFAULT_MAX_EVENT_BYTES)]
         max_event_bytes: usize,
@@ -107,11 +126,19 @@ fn read_bounded_line<R: BufRead>(reader: &mut R, max_bytes: usize) -> io::Result
     Ok(Some(line))
 }
 
+fn validate_max_event_bytes(max_event_bytes: usize) -> Result<()> {
+    if !(1_024..=1_048_576).contains(&max_event_bytes) {
+        anyhow::bail!("--max-event-bytes must be between 1024 and 1048576");
+    }
+    Ok(())
+}
+
 fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Status => {
             println!("Linux Sentinel {}", env!("CARGO_PKG_VERSION"));
             println!("Implementation: Rust foundation + offline authentication parser");
+            println!("SSH failure-burst rule: implemented (offline analysis)");
             println!("Live authentication collector: not implemented");
             println!("File integrity collector: not implemented");
             println!("Automatic remediation: disabled");
@@ -143,10 +170,7 @@ fn main() -> Result<()> {
             input,
             max_event_bytes,
         } => {
-            if !(1_024..=1_048_576).contains(&max_event_bytes) {
-                anyhow::bail!("--max-event-bytes must be between 1024 and 1048576");
-            }
-
+            validate_max_event_bytes(max_event_bytes)?;
             let file = File::open(&input)
                 .with_context(|| format!("failed to open replay input {}", input.display()))?;
             let mut reader = BufReader::new(file);
@@ -193,6 +217,70 @@ fn main() -> Result<()> {
 
             eprintln!(
                 "Replay complete: {parsed} events, {ignored} ignored, {malformed} malformed"
+            );
+        }
+        Command::DetectAuth {
+            input,
+            threshold,
+            window_seconds,
+            max_event_bytes,
+        } => {
+            validate_max_event_bytes(max_event_bytes)?;
+            let window_micros = window_seconds
+                .checked_mul(1_000_000)
+                .context("--window-seconds is too large")?;
+
+            let file = File::open(&input)
+                .with_context(|| format!("failed to open analysis input {}", input.display()))?;
+            let mut reader = BufReader::new(file);
+            let mut events = Vec::new();
+            let mut ignored = 0usize;
+            let mut malformed = 0usize;
+            let mut line_number = 0usize;
+
+            loop {
+                let line = match read_bounded_line(&mut reader, max_event_bytes) {
+                    Ok(Some(line)) => line,
+                    Ok(None) => break,
+                    Err(error) if error.kind() == ErrorKind::InvalidData => {
+                        line_number += 1;
+                        malformed += 1;
+                        eprintln!("line {line_number}: skipped oversized record");
+                        continue;
+                    }
+                    Err(error) => return Err(error).context("failed reading analysis input"),
+                };
+                line_number += 1;
+
+                let line = match std::str::from_utf8(&line) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        malformed += 1;
+                        eprintln!("line {line_number}: skipped non-UTF-8 record: {error}");
+                        continue;
+                    }
+                };
+
+                match parse_journal_record(line, max_event_bytes) {
+                    Ok(Some(event)) => events.push(event),
+                    Ok(None) => ignored += 1,
+                    Err(error) => {
+                        malformed += 1;
+                        eprintln!("line {line_number}: skipped malformed record: {error:#}");
+                    }
+                }
+            }
+
+            let alerts = detect_ssh_failure_bursts(&events, threshold, window_micros)?;
+            for alert in &alerts {
+                println!("{}", serde_json::to_string(alert)?);
+            }
+            eprintln!(
+                "Analysis complete: {} parsed events, {} alerts, {} ignored, {} malformed",
+                events.len(),
+                alerts.len(),
+                ignored,
+                malformed
             );
         }
     }
