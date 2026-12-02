@@ -2,33 +2,33 @@
   <img src="./readme-banner.svg" alt="Linux Sentinel — RUST HOST MONITORING · JOURNALD · FILE INTEGRITY" width="100%" />
 </p>
 
+<p align="center"><strong>A lightweight Rust-based Linux host monitor focused on authentication visibility, file integrity, transparent detection rules, and evidence-backed investigation.</strong></p>
+
 <p align="center">
-  <img src="https://img.shields.io/badge/Rust_Core_%C2%B7_Planned-10B981?style=for-the-badge&labelColor=171717" alt="Rust Core · Planned" />
-  <img src="https://img.shields.io/badge/journald_Intake_%C2%B7_Planned-38BDF8?style=for-the-badge&labelColor=171717" alt="journald Intake · Planned" />
-  <img src="https://img.shields.io/badge/SSH_Auth_Signals_%C2%B7_Planned-FBBF24?style=for-the-badge&labelColor=171717" alt="SSH Auth Signals · Planned" />
-  <img src="https://img.shields.io/badge/File_Hash_Baselines_%C2%B7_Planned-A78BFA?style=for-the-badge&labelColor=171717" alt="File Hash Baselines · Planned" />
-  <img src="https://img.shields.io/badge/Evidence_Alerts_%C2%B7_Planned-34D399?style=for-the-badge&labelColor=171717" alt="Evidence Alerts · Planned" />
+  <img src="https://img.shields.io/badge/STAGE-PLANNED-10B981?style=for-the-badge&labelColor=171717" alt="STAGE: PLANNED" />
+  <img src="https://img.shields.io/badge/CORE-RUST-38BDF8?style=for-the-badge&labelColor=171717" alt="CORE: RUST" />
+  <img src="https://img.shields.io/badge/FOCUS-AUTH___FILE_INTEGRITY-FBBF24?style=for-the-badge&labelColor=171717" alt="FOCUS: AUTH · FILE INTEGRITY" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/manivelx">GITHUB</a> · <a href="https://manivelx.github.io">PORTFOLIO</a>
+  <a href="https://github.com/manivelx/Linux-Sentinel"><img src="https://img.shields.io/badge/GITHUB-SOURCE-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub repository" /></a> &nbsp; <a href="https://manivelx.github.io"><img src="https://img.shields.io/badge/PORTFOLIO-MANIVELX.GITHUB.IO-EC4899?style=for-the-badge" alt="Portfolio website" /></a> &nbsp; <a href="https://www.linkedin.com/in/mr-manivel-r/"><img src="https://img.shields.io/badge/LINKEDIN-PROFILE-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn profile" /></a>
 </p>
 
 ---
-
-A lightweight Rust-based Linux host monitor focused on authentication visibility, file integrity, transparent detection rules, and evidence-backed investigation.
 
 **Status:** Planned project; implementation has not started.  
 **Initial language:** Rust.  
 **Initial scope:** Authentication/journald monitoring and configured file-integrity monitoring.
 
-## Purpose
+<h2 align="center">• purpose •</h2>
+<hr />
 
 Linux Sentinel aims to help Linux administrators and security practitioners understand selected host-security events. Version 1 prioritises a small, reliable, testable monitor over broad EDR-like coverage.
 
 The first release will collect selected authentication events and monitor explicitly configured sensitive files. It will apply transparent rules and report evidence. It will not use AI or automatically remediate the host.
 
-## Version 1 scope
+<h2 align="center">• version 1 scope •</h2>
+<hr />
 
 ### Authentication monitoring
 - Parse relevant journald/authentication records.
@@ -48,7 +48,8 @@ The first release will collect selected authentication events and monitor explic
 - Produce evidence-backed alerts and a chronological incident/report view.
 - Map to MITRE ATT&CK only where the mapping is verified and appropriate.
 
-## Deferred beyond v1
+<h2 align="center">• deferred beyond v1 •</h2>
+<hr />
 
 The following are future possibilities, not current commitments:
 - Process execution monitoring and process-tree correlation.
@@ -58,7 +59,8 @@ The following are future possibilities, not current commitments:
 - Network monitoring.
 - Dashboard and automated response.
 
-## Proposed architecture
+<h2 align="center">• proposed architecture •</h2>
+<hr />
 
     Authentication/journald collector ----\
                                             -> bounded event channel
@@ -71,7 +73,8 @@ The following are future possibilities, not current commitments:
 
 Collectors should be independently configurable and report their health. A collector failure must not silently disable other sources.
 
-## Technology direction
+<h2 align="center">• technology direction •</h2>
+<hr />
 
 - **Rust:** core, collectors, event processing, and CLI.
 - **SQLite:** local event/alert storage with retention limits.
@@ -82,7 +85,8 @@ Collectors should be independently configurable and report their health. A colle
 
 Exact crate choices and supported distribution versions will be verified during implementation rather than assumed in advance.
 
-## Security and privacy
+<h2 align="center">• security and privacy •</h2>
+<hr />
 
 - Run unprivileged by default; document the exact permissions required by each collector.
 - Do not upload host telemetry by default.
@@ -92,6 +96,7 @@ Exact crate choices and supported distribution versions will be verified during 
 - Do not delete, disable, quarantine, or modify system objects automatically.
 - Allow each collector to be disabled independently.
 
-## Current status
+<h2 align="center">• current status •</h2>
+<hr />
 
 No collector, rule engine, database, or CLI is implemented yet. See ROADMAP.md for the staged build plan. A feature is complete only when implementation, tests, documentation, and real validation output exist.
