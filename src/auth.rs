@@ -92,7 +92,7 @@ fn parse_sudo_message(message: &str) -> (Option<AuthEventKind>, Option<String>, 
     let username = kind.as_ref().and_then(|_| {
         let marker = "for user ";
         let tail = message.split_once(marker)?.1;
-        let value = tail.split([' ', '(']).next()?;
+        let value = tail.split(|character| character == ' ' || character == '(').next()?;
         nonempty(value)
     });
 
@@ -170,13 +170,19 @@ mod tests {
     }
 
     #[test]
-    fn parses_sudo_session_events() {
-        let event = parse_journal_record(
+    fn parses_sudo_session_open_and_close() {
+        let opened = parse_journal_record(
             &record("sudo", "pam_unix(sudo:session): session opened for user root(uid=0) by alice(uid=1000)"),
             4096,
         ).unwrap().unwrap();
-        assert_eq!(event.kind, AuthEventKind::SudoSessionOpened);
-        assert_eq!(event.username.as_deref(), Some("root"));
+        assert_eq!(opened.kind, AuthEventKind::SudoSessionOpened);
+        assert_eq!(opened.username.as_deref(), Some("root"));
+
+        let closed = parse_journal_record(
+            &record("sudo", "pam_unix(sudo:session): session closed for user root"),
+            4096,
+        ).unwrap().unwrap();
+        assert_eq!(closed.kind, AuthEventKind::SudoSessionClosed);
     }
 
     #[test]
