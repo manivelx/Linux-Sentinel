@@ -1,16 +1,23 @@
+<h1 align="center">Linux Sentinel</h1>
+
 <p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=rect&color=0:101010,100:351010&height=170&section=header&text=Linux%20Sentinel&fontSize=40&fontColor=ffffff&fontAlignY=42&desc=RUST%20%C2%B7%20LINUX%20HOST%20MONITORING&descAlignY=70&descSize=14" alt="Linux Sentinel — RUST · LINUX HOST MONITORING" width="100%" />
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=18&duration=2800&pause=900&color=E53935&center=true&vCenter=true&width=900&lines=RUST%20%20%C2%B7%20%20LINUX-SECURITY%20%20%C2%B7%20%20HOST-MONITORING%20%20%C2%B7%20%20FILE-INTEGRITY" alt="rust, linux-security, host-monitoring, file-integrity" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/BUILT%20BY-MANIVELX-E53935?style=for-the-badge&labelColor=171717" alt="Built by manivelx" />
-  <a href="https://github.com/manivelx"><img src="https://img.shields.io/badge/GITHUB-%40manivelx-ffffff?style=for-the-badge&logo=github&logoColor=white&labelColor=171717" alt="GitHub profile" /></a>
-  <a href="https://manivelx.github.io"><img src="https://img.shields.io/badge/PORTFOLIO-VISIT-E53935?style=for-the-badge&labelColor=171717" alt="Portfolio" /></a>
+  <img src="https://img.shields.io/badge/RUST-171717?style=for-the-badge&labelColor=E53935" alt="rust" />
+  <img src="https://img.shields.io/badge/LINUX-SECURITY-171717?style=for-the-badge&labelColor=E53935" alt="linux-security" />
+  <img src="https://img.shields.io/badge/HOST-MONITORING-171717?style=for-the-badge&labelColor=E53935" alt="host-monitoring" />
+  <img src="https://img.shields.io/badge/FILE-INTEGRITY-171717?style=for-the-badge&labelColor=E53935" alt="file-integrity" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/manivelx">GITHUB</a> · <a href="https://manivelx.github.io">PORTFOLIO</a>
 </p>
 
 ---
 
-> A lightweight Rust-based Linux host monitor focused on authentication visibility, file integrity, transparent detection rules, and evidence-backed investigation.
+A lightweight Rust-based Linux host monitor focused on authentication visibility, file integrity, transparent detection rules, and evidence-backed investigation.
 
 **Status:** Planned project; implementation has not started.  
 **Initial language:** Rust.  
