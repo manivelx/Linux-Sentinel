@@ -1,0 +1,26 @@
+[package]
+name = "linux-sentinel"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "A lightweight, local-first Linux host security monitor"
+license = "MIT"
+repository = "https://github.com/manivelx/Linux-Sentinel"
+
+[[bin]]
+name = "linux-sentinel"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
