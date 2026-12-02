@@ -3,4 +3,8 @@
 {"MESSAGE":"Accepted publickey for deploy from 203.0.113.7 port 22 ssh2","SYSLOG_IDENTIFIER":"sshd","_SYSTEMD_UNIT":"sshd.service","_HOSTNAME":"sentinel-lab","__REALTIME_TIMESTAMP":"1796234402123456"}
 {"MESSAGE":"Invalid user guest from 192.0.2.44 port 22","SYSLOG_IDENTIFIER":"sshd","_SYSTEMD_UNIT":"sshd.service","_HOSTNAME":"sentinel-lab","__REALTIME_TIMESTAMP":"1796234403123456"}
 {"MESSAGE":"pam_unix(sudo:session): session opened for user root(uid=0) by alice(uid=1000)","SYSLOG_IDENTIFIER":"sudo","_SYSTEMD_UNIT":"sudo.service","_HOSTNAME":"sentinel-lab","__REALTIME_TIMESTAMP":"1796234404123456"}
-{"MESSAGE":"Started User Manager for UID 1000.","SYSLOG_IDENTIFIER":"systemd","_SYSTEMD_UNIT":"user@1000.service","_HOSTNAME":"sentinel-lab","__REALTIME_TIMESTAMP":"1796234405123456"}
+{"MESSAGE":"Failed password for admin from 192.0.2.10 port 51235 ssh2","SYSLOG_IDENTIFIER":"sshd","_SYSTEMD_UNIT":"sshd.service","_HOSTNAME":"sentinel-lab","__REALTIME_TIMESTAMP":"1796234405123456"}
+{"MESSAGE":"Failed password for root from 192.0.2.10 port 51236 ssh2","SYSLOG_IDENTIFIER":"sshd","_SYSTEMD_UNIT":"sshd.service","_HOSTNAME":"sentinel-lab","__REALTIME_TIMESTAMP":"1796234406123456"}
+{"MESSAGE":"Failed password for test from 192.0.2.10 port 51237 ssh2","SYSLOG_IDENTIFIER":"sshd","_SYSTEMD_UNIT":"sshd.service","_HOSTNAME":"sentinel-lab","__REALTIME_TIMESTAMP":"1796234407123456"}
+{"MESSAGE":"Failed password for operator from 192.0.2.10 port 51238 ssh2","SYSLOG_IDENTIFIER":"sshd","_SYSTEMD_UNIT":"sshd.service","_HOSTNAME":"sentinel-lab","__REALTIME_TIMESTAMP":"1796234408123456"}
+{"MESSAGE":"Started User Manager for UID 1000.","SYSLOG_IDENTIFIER":"systemd","_SYSTEMD_UNIT":"user@1000.service","_HOSTNAME":"sentinel-lab","__REALTIME_TIMESTAMP":"1796234409123456"}
