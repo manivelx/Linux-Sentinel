@@ -1,4 +1,4 @@
-# ◈ Linux Sentinel
+# ⌂ Linux Sentinel
 
 A planned, lightweight Rust host monitor for Linux authentication visibility and configured file-integrity checks.
 
