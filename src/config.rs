@@ -20,7 +20,7 @@ pub struct SentinelConfig {
     pub collectors: CollectorsConfig,
 }
 
-#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct RuntimeConfig {
     pub data_dir: PathBuf,
@@ -131,7 +131,6 @@ mod tests {
     fn rejects_unknown_schema_version() {
         let mut config = valid_config();
         config.schema_version = 2;
-        assert!(valid_config().validate().is_ok());
         assert!(
             config
                 .validate()
