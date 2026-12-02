@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./logo.svg" width="96" height="96" alt="Linux Sentinel host event monitor" />
+  <img src="./logo.svg" width="100%" alt="Linux Sentinel project banner" />
 </p>
 <h1 align="center">Linux Sentinel</h1>
 <p align="center"><strong>Host signals. Local evidence. Explainable alerts.</strong></p>
