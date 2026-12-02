@@ -1,8 +1,11 @@
-# ⌂ Linux Sentinel
+<p align="center"><img src="./logo.svg" width="76" alt="Linux Sentinel host-monitoring mark" /></p>
+
+<h1 align="center">Linux Sentinel</h1>
+<p align="center"><strong>Make host activity visible. Keep the evidence local.</strong></p>
 
 A planned, lightweight Rust host monitor for Linux authentication visibility and configured file-integrity checks.
 
-**Status:** design stage; collectors, rule engine, storage and CLI are not implemented.
+**Status:** design stage. Collectors, rule engine, storage and CLI are not implemented.
 
 ## First release
 
@@ -18,7 +21,7 @@ The first file monitor will watch an explicit list of configured paths. A baseli
 
 Rules will be readable and versioned. Each rule should have positive and negative fixtures, a stable ID and evidence that supports the alert. ATT&CK references will be included only where verified.
 
-## Proposed processing path
+## Proposed data path
 
 ```text
 journald / auth records ─┐
@@ -28,7 +31,7 @@ configured file paths ──┘                                  └─> rules �
 
 Collectors should be independently configurable and report their own health. A failed collector must not silently disable another source.
 
-## Technology choices under consideration
+## Technology direction
 
 - Rust for collectors, processing and CLI.
 - SQLite for local event and alert storage with retention limits.
@@ -38,9 +41,9 @@ Collectors should be independently configurable and report their own health. A f
 
 Exact crate choices and supported distribution versions will be verified during implementation.
 
-## Deferred ideas
+## Beyond the first release
 
-Process-tree monitoring, persistence inventory, auditd, eBPF, network telemetry, dashboards and automated response are outside the first release.
+Process-tree monitoring, persistence inventory, auditd, eBPF, network telemetry, dashboards and automated response are outside the initial release.
 
 ## Host safety
 
