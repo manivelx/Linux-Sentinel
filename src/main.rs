@@ -1,6 +1,6 @@
 use std::{
     fs::File,
-    io::{BufRead, BufReader},
+    io::{self, BufRead, BufReader, ErrorKind},
     path::PathBuf,
 };
 
@@ -47,6 +47,66 @@ enum ConfigCommand {
     },
 }
 
+/// Read one line while never buffering more than max_bytes + 1 bytes.
+/// Oversized lines are drained to their newline so replay can safely continue.
+fn read_bounded_line<R: BufRead>(reader: &mut R, max_bytes: usize) -> io::Result<Option<Vec<u8>>> {
+    let mut line = Vec::with_capacity(max_bytes.min(8_192));
+    let mut oversized = false;
+    let mut saw_bytes = false;
+
+    loop {
+        let (consumed, found_newline, chunk) = {
+            let available = reader.fill_buf()?;
+            if available.is_empty() {
+                if !saw_bytes {
+                    return Ok(None);
+                }
+                break;
+            }
+
+            let newline = available.iter().position(|byte| *byte == b'\n');
+            let consumed = newline.map_or(available.len(), |index| index + 1);
+            let chunk = if oversized {
+                Vec::new()
+            } else {
+                let remaining = max_bytes.saturating_add(1).saturating_sub(line.len());
+                available[..consumed.min(remaining)].to_vec()
+            };
+            (consumed, newline.is_some(), chunk)
+        };
+
+        saw_bytes = true;
+        reader.consume(consumed);
+
+        if !oversized {
+            line.extend_from_slice(&chunk);
+            if line.len() > max_bytes {
+                oversized = true;
+                line.clear();
+            }
+        }
+
+        if found_newline {
+            break;
+        }
+    }
+
+    if oversized {
+        return Err(io::Error::new(
+            ErrorKind::InvalidData,
+            "input record exceeds configured size limit",
+        ));
+    }
+
+    if line.last() == Some(&b'\n') {
+        line.pop();
+    }
+    if line.last() == Some(&b'\r') {
+        line.pop();
+    }
+    Ok(Some(line))
+}
+
 fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Status => {
@@ -64,34 +124,61 @@ fn main() -> Result<()> {
             println!("Schema version: {}", config.schema_version);
             println!(
                 "Journald collector: {}",
-                if config.collectors.journald.enabled { "enabled (live collection not implemented)" } else { "disabled" }
+                if config.collectors.journald.enabled {
+                    "enabled (live collection not implemented)"
+                } else {
+                    "disabled"
+                }
             );
             println!(
                 "File integrity collector: {}",
-                if config.collectors.file_integrity.enabled { "enabled (not implemented)" } else { "disabled" }
+                if config.collectors.file_integrity.enabled {
+                    "enabled (not implemented)"
+                } else {
+                    "disabled"
+                }
             );
         }
-        Command::ReplayAuth { input, max_event_bytes } => {
+        Command::ReplayAuth {
+            input,
+            max_event_bytes,
+        } => {
             if !(1_024..=1_048_576).contains(&max_event_bytes) {
                 anyhow::bail!("--max-event-bytes must be between 1024 and 1048576");
             }
 
             let file = File::open(&input)
                 .with_context(|| format!("failed to open replay input {}", input.display()))?;
-            let reader = BufReader::new(file);
+            let mut reader = BufReader::new(file);
             let mut parsed = 0usize;
             let mut ignored = 0usize;
             let mut malformed = 0usize;
+            let mut line_number = 0usize;
 
-            for (index, line) in reader.lines().enumerate() {
-                let line = line.with_context(|| format!("failed reading input line {}", index + 1))?;
-                if line.len() > max_event_bytes {
-                    malformed += 1;
-                    eprintln!("line {}: skipped oversized record", index + 1);
-                    continue;
-                }
+            loop {
+                let line = match read_bounded_line(&mut reader, max_event_bytes) {
+                    Ok(Some(line)) => line,
+                    Ok(None) => break,
+                    Err(error) if error.kind() == ErrorKind::InvalidData => {
+                        line_number += 1;
+                        malformed += 1;
+                        eprintln!("line {line_number}: skipped oversized record");
+                        continue;
+                    }
+                    Err(error) => return Err(error).context("failed reading replay input"),
+                };
+                line_number += 1;
 
-                match parse_journal_record(&line, max_event_bytes) {
+                let line = match std::str::from_utf8(&line) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        malformed += 1;
+                        eprintln!("line {line_number}: skipped non-UTF-8 record: {error}");
+                        continue;
+                    }
+                };
+
+                match parse_journal_record(line, max_event_bytes) {
                     Ok(Some(event)) => {
                         println!("{}", serde_json::to_string(&event)?);
                         parsed += 1;
@@ -99,7 +186,7 @@ fn main() -> Result<()> {
                     Ok(None) => ignored += 1,
                     Err(error) => {
                         malformed += 1;
-                        eprintln!("line {}: skipped malformed record: {error:#}", index + 1);
+                        eprintln!("line {line_number}: skipped malformed record: {error:#}");
                     }
                 }
             }
@@ -111,4 +198,34 @@ fn main() -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounded_reader_reads_lines_and_eof() {
+        let mut reader = BufReader::new(&b"one\ntwo\n"[..]);
+        assert_eq!(read_bounded_line(&mut reader, 8).unwrap(), Some(b"one".to_vec()));
+        assert_eq!(read_bounded_line(&mut reader, 8).unwrap(), Some(b"two".to_vec()));
+        assert_eq!(read_bounded_line(&mut reader, 8).unwrap(), None);
+    }
+
+    #[test]
+    fn bounded_reader_drains_oversized_line_and_continues() {
+        let mut reader = BufReader::new(&b"0123456789\nok\n"[..]);
+        assert_eq!(
+            read_bounded_line(&mut reader, 4).unwrap_err().kind(),
+            ErrorKind::InvalidData
+        );
+        assert_eq!(read_bounded_line(&mut reader, 4).unwrap(), Some(b"ok".to_vec()));
+    }
+
+    #[test]
+    fn bounded_reader_accepts_final_line_without_newline() {
+        let mut reader = BufReader::new(&b"last"[..]);
+        assert_eq!(read_bounded_line(&mut reader, 4).unwrap(), Some(b"last".to_vec()));
+        assert_eq!(read_bounded_line(&mut reader, 4).unwrap(), None);
+    }
 }
