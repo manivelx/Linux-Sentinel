@@ -13,11 +13,12 @@ The repository currently contains:
 - A Rust CLI and strict TOML configuration validation.
 - Typed authentication event structures.
 - An offline parser for newline-delimited `journalctl -o json` records.
-- Fixture replay that does not access the live journal or require root.
+- Fixture replay with bounded input records; it does not access the live journal.
+- A deterministic SSH failure-burst detection rule using event time.
 
-It does **not** yet contain a live journald collector, detection engine, FIM collector,
-or persistent event store. The parser is not a complete audit trail and only
-recognises the event formats covered by its tests.
+It does **not** yet contain a live journald collector, FIM collector, or persistent
+event store. The parser is not a complete audit trail and only recognises event
+formats covered by its tests.
 
 ## Authentication data path
 
@@ -32,8 +33,17 @@ saved journalctl JSON export
         |
  typed SecurityEvent
         |
- JSON-lines output (replay mode)
+ event-time detection rules
+        |
+ JSON Lines alerts
 ```
+
+The first rule, `LS-AUTH-SSH-001`, groups failed SSH password events by source
+address. Its default threshold is five failures in a rolling 300-second window.
+It emits one medium-severity alert when the source crosses the threshold, and
+re-arms after the rolling window falls below the threshold. This is a heuristic
+signal; it does not establish attacker intent or guarantee detection of every
+authentication attack.
 
 The next live collector must use a supported journald interface, have a documented
 read-permission model, expose collector health, and fail independently. It must not
@@ -48,9 +58,9 @@ Each normalised authentication event contains:
 - Username and remote address when the parser can extract them.
 - Original message as local evidence.
 
-Raw journal records are not copied into a database at this stage. The replay CLI
-emits only recognised event kinds as JSON Lines. Malformed and oversized records
-are skipped with a line-numbered diagnostic and included in the final counters.
+Raw journal records are not copied into a database at this stage. Replay emits
+recognised event kinds as JSON Lines. Malformed and oversized records are skipped
+with a line-numbered diagnostic and included in the final counters.
 
 ## Safety invariants
 
