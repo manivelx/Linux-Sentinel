@@ -1,14 +1,14 @@
 <h1 align="center">Linux Sentinel</h1>
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=18&duration=2800&pause=900&color=E53935&center=true&vCenter=true&width=900&lines=RUST%20%20%C2%B7%20%20LINUX-SECURITY%20%20%C2%B7%20%20HOST-MONITORING%20%20%C2%B7%20%20FILE-INTEGRITY" alt="rust, linux-security, host-monitoring, file-integrity" />
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=18&duration=2800&pause=900&color=10B981&center=true&vCenter=true&width=900&lines=RUST%20%20%C2%B7%20%20JOURNALD%20%20%C2%B7%20%20FILE-INTEGRITY%20%20%C2%B7%20%20HOST-SECURITY" alt="RUST, JOURNALD, FILE-INTEGRITY, HOST-SECURITY" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/RUST-171717?style=for-the-badge&labelColor=E53935" alt="rust" />
-  <img src="https://img.shields.io/badge/LINUX-SECURITY-171717?style=for-the-badge&labelColor=E53935" alt="linux-security" />
-  <img src="https://img.shields.io/badge/HOST-MONITORING-171717?style=for-the-badge&labelColor=E53935" alt="host-monitoring" />
-  <img src="https://img.shields.io/badge/FILE-INTEGRITY-171717?style=for-the-badge&labelColor=E53935" alt="file-integrity" />
+  <img src="https://img.shields.io/badge/RUST-171717?style=for-the-badge&labelColor=10B981" alt="RUST" />
+  <img src="https://img.shields.io/badge/JOURNALD-171717?style=for-the-badge&labelColor=10B981" alt="JOURNALD" />
+  <img src="https://img.shields.io/badge/FILE-INTEGRITY-171717?style=for-the-badge&labelColor=10B981" alt="FILE INTEGRITY" />
+  <img src="https://img.shields.io/badge/HOST-SECURITY-171717?style=for-the-badge&labelColor=10B981" alt="HOST SECURITY" />
 </p>
 
 <p align="center">
