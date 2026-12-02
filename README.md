@@ -1,95 +1,49 @@
-<p align="center">
-  <img src="./readme-banner.svg" alt="Linux Sentinel — RUST HOST MONITORING · JOURNALD · FILE INTEGRITY" width="100%" />
-</p>
+# ◈ Linux Sentinel
 
-<p align="center"><strong>A lightweight Rust-based Linux host monitor focused on authentication visibility, file integrity, transparent detection rules, and evidence-backed investigation.</strong></p>
+A planned, lightweight Rust host monitor for Linux authentication visibility and configured file-integrity checks.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/STAGE-PLANNED-10B981?style=for-the-badge&labelColor=171717" alt="STAGE: PLANNED" />
-  <img src="https://img.shields.io/badge/CORE-RUST-38BDF8?style=for-the-badge&labelColor=171717" alt="CORE: RUST" />
-  <img src="https://img.shields.io/badge/FOCUS-AUTH___FILE_INTEGRITY-FBBF24?style=for-the-badge&labelColor=171717" alt="FOCUS: AUTH · FILE INTEGRITY" />
-</p>
+**Status:** design stage; collectors, rule engine, storage and CLI are not implemented.
 
-<p align="center">
-  <a href="https://github.com/manivelx/Linux-Sentinel"><img src="https://img.shields.io/badge/GITHUB-SOURCE-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub repository" /></a> &nbsp; <a href="https://manivelx.github.io"><img src="https://img.shields.io/badge/PORTFOLIO-MANIVELX.GITHUB.IO-EC4899?style=for-the-badge" alt="Portfolio website" /></a> &nbsp; <a href="https://www.linkedin.com/in/mr-manivel-r/"><img src="https://img.shields.io/badge/LINKEDIN-PROFILE-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn profile" /></a>
-</p>
+## First release
 
----
+### Authentication events
 
-**Status:** Planned project; implementation has not started.  
-**Initial language:** Rust.  
-**Initial scope:** Authentication/journald monitoring and configured file-integrity monitoring.
+The initial collector is intended to read selected journald/authentication records, identify useful SSH authentication and account/privilege events, and preserve timestamps and source references. Parser and rule tests should be replayable from fixtures without root privileges.
 
-<h2 align="center">• purpose •</h2>
+### File integrity
 
-Linux Sentinel aims to help Linux administrators and security practitioners understand selected host-security events. Version 1 prioritises a small, reliable, testable monitor over broad EDR-like coverage.
+The first file monitor will watch an explicit list of configured paths. A baseline will record file metadata and a bounded cryptographic hash. Changes, additions and removals will be reported; refreshing a baseline must be an explicit operator action.
 
-The first release will collect selected authentication events and monitor explicitly configured sensitive files. It will apply transparent rules and report evidence. It will not use AI or automatically remediate the host.
+### Detection output
 
-<h2 align="center">• version 1 scope •</h2>
+Rules will be readable and versioned. Each rule should have positive and negative fixtures, a stable ID and evidence that supports the alert. ATT&CK references will be included only where verified.
 
-### Authentication monitoring
-- Parse relevant journald/authentication records.
-- Identify selected SSH authentication patterns and privilege/account events where the source provides reliable evidence.
-- Preserve timestamps, source references, and relevant entities.
-- Support replay from fixtures so parser and rule tests do not require root.
+## Proposed processing path
 
-### File integrity monitoring
-- Monitor a small, explicit list of configured paths.
-- Establish a baseline using file metadata and a bounded cryptographic hash.
-- Report additions, modifications, removals, and ownership/permission changes where observable.
-- Require an explicit baseline refresh; do not silently trust changed files as a new baseline.
+```text
+journald / auth records ─┐
+                         ├─> typed events ─> normalisation ─> bounded store
+configured file paths ──┘                                  └─> rules ─> alerts
+```
 
-### Detection and investigation
-- Use readable, versioned rules with stable IDs.
-- Include positive and negative fixtures for each rule.
-- Produce evidence-backed alerts and a chronological incident/report view.
-- Map to MITRE ATT&CK only where the mapping is verified and appropriate.
+Collectors should be independently configurable and report their own health. A failed collector must not silently disable another source.
 
-<h2 align="center">• deferred beyond v1 •</h2>
+## Technology choices under consideration
 
-The following are future possibilities, not current commitments:
-- Process execution monitoring and process-tree correlation.
-- Persistence inventory (systemd, cron, XDG autostart, shell profiles).
-- auditd integration.
-- eBPF or kernel-level telemetry.
-- Network monitoring.
-- Dashboard and automated response.
+- Rust for collectors, processing and CLI.
+- SQLite for local event and alert storage with retention limits.
+- journald/auth logs as initial event sources.
+- Filesystem notifications plus periodic verification for integrity checks.
+- Cargo tests for unit and integration coverage.
 
-<h2 align="center">• proposed architecture •</h2>
+Exact crate choices and supported distribution versions will be verified during implementation.
 
-    Authentication/journald collector ----\
-                                            -> bounded event channel
-    File-integrity collector --------------/    -> typed event schema
-                                                 -> normalisation
-                                                 -> bounded local storage
-                                                 -> rule engine
-                                                 -> alert + evidence
-                                                 -> CLI / Markdown / JSON report
+## Deferred ideas
 
-Collectors should be independently configurable and report their health. A collector failure must not silently disable other sources.
+Process-tree monitoring, persistence inventory, auditd, eBPF, network telemetry, dashboards and automated response are outside the first release.
 
-<h2 align="center">• technology direction •</h2>
+## Host safety
 
-- **Rust:** core, collectors, event processing, and CLI.
-- **SQLite:** local event/alert storage with retention limits.
-- **journald/auth logs:** initial event sources.
-- **Filesystem notifications and periodic verification:** file-integrity collection, subject to platform testing.
-- **Cargo test:** unit and integration tests.
-- **Criterion:** optional rule-engine benchmarks once the implementation exists.
+Run unprivileged by default and document the exact permissions each collector needs. Do not upload telemetry by default. Bound queues, event sizes, database growth and retention. Store evidence with restrictive permissions. No automatic deletion, quarantine, service disabling or system modification is planned.
 
-Exact crate choices and supported distribution versions will be verified during implementation rather than assumed in advance.
-
-<h2 align="center">• security and privacy •</h2>
-
-- Run unprivileged by default; document the exact permissions required by each collector.
-- Do not upload host telemetry by default.
-- Treat log lines, paths, and process metadata as untrusted input.
-- Bound queues, event sizes, database size, and retention.
-- Store evidence with restrictive permissions.
-- Do not delete, disable, quarantine, or modify system objects automatically.
-- Allow each collector to be disabled independently.
-
-<h2 align="center">• current status •</h2>
-
-No collector, rule engine, database, or CLI is implemented yet. See ROADMAP.md for the staged build plan. A feature is complete only when implementation, tests, documentation, and real validation output exist.
+See [ROADMAP.md](ROADMAP.md) for implementation gates.
