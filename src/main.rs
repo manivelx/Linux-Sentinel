@@ -99,7 +99,10 @@ fn read_bounded_line<R: BufRead>(reader: &mut R, max_bytes: usize) -> io::Result
 
         if !oversized {
             line.extend_from_slice(&chunk);
-            if line.len() > max_bytes {
+            let content_len = line.len().saturating_sub(usize::from(
+                found_newline && line.last() == Some(&b'\\n'),
+            ));
+            if content_len > max_bytes {
                 oversized = true;
                 line.clear();
             }
@@ -308,6 +311,12 @@ mod tests {
             ErrorKind::InvalidData
         );
         assert_eq!(read_bounded_line(&mut reader, 4).unwrap(), Some(b"ok".to_vec()));
+    }
+
+    #[test]
+    fn bounded_reader_accepts_exact_limit_with_trailing_newline() {
+        let mut reader = BufReader::new(&b"1234\\n"[..]);
+        assert_eq!(read_bounded_line(&mut reader, 4).unwrap(), Some(b"1234".to_vec()));
     }
 
     #[test]
