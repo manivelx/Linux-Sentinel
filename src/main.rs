@@ -2,6 +2,14 @@ use std::{
     fs::File,
     io::{self, BufRead, BufReader, ErrorKind},
     path::PathBuf,
+    process::{Command as ProcessCommand, Stdio},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc::{sync_channel, RecvTimeoutError},
+        Arc,
+    },
+    thread,
+    time::Duration,
 };
 
 use anyhow::{Context, Result};
@@ -13,6 +21,7 @@ use linux_sentinel::{
 };
 
 const DEFAULT_MAX_EVENT_BYTES: usize = 65_536;
+const DEFAULT_QUEUE_CAPACITY: usize = 1_024;
 
 #[derive(Debug, Parser)]
 #[command(name = "linux-sentinel", version, about = "Local-first Linux host security monitor")]
@@ -53,6 +62,15 @@ enum Command {
         /// Maximum accepted size of one input record.
         #[arg(long, default_value_t = DEFAULT_MAX_EVENT_BYTES)]
         max_event_bytes: usize,
+    },
+    /// Follow new system journal authentication events (read-only).
+    WatchAuth {
+        /// Maximum accepted size of one journal record.
+        #[arg(long, default_value_t = DEFAULT_MAX_EVENT_BYTES)]
+        max_event_bytes: usize,
+        /// Maximum number of records buffered between reader and parser.
+        #[arg(long, default_value_t = DEFAULT_QUEUE_CAPACITY)]
+        queue_capacity: usize,
     },
 }
 
@@ -136,13 +154,135 @@ fn validate_max_event_bytes(max_event_bytes: usize) -> Result<()> {
     Ok(())
 }
 
+fn run_live_auth_watch(max_event_bytes: usize, queue_capacity: usize) -> Result<()> {
+    validate_max_event_bytes(max_event_bytes)?;
+    if !(16..=65_536).contains(&queue_capacity) {
+        anyhow::bail!("--queue-capacity must be between 16 and 65536");
+    }
+
+    let stopping = Arc::new(AtomicBool::new(false));
+    let signal_flag = Arc::clone(&stopping);
+    ctrlc::set_handler(move || signal_flag.store(true, Ordering::SeqCst))
+        .context("failed to install Ctrl-C handler")?;
+
+    // Fixed executable and arguments: no shell, user-controlled command, or mutation.
+    let mut child = ProcessCommand::new("journalctl")
+        .args(["--follow", "--lines=0", "--output=json", "--no-pager"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .context("failed to start journalctl; verify systemd and journal read permissions")?;
+
+    let stdout = child.stdout.take().context("journalctl stdout was unavailable")?;
+    let (sender, receiver) = sync_channel::<io::Result<Option<Vec<u8>>>>(queue_capacity);
+
+    let reader_thread = thread::spawn(move || {
+        let mut reader = BufReader::new(stdout);
+        loop {
+            match read_bounded_line(&mut reader, max_event_bytes) {
+                Ok(Some(line)) => {
+                    if sender.send(Ok(Some(line))).is_err() {
+                        break;
+                    }
+                }
+                Ok(None) => {
+                    let _ = sender.send(Ok(None));
+                    break;
+                }
+                Err(error) => {
+                    let terminal = error.kind() != ErrorKind::InvalidData;
+                    if sender.send(Err(error)).is_err() || terminal {
+                        break;
+                    }
+                }
+            }
+        }
+    });
+
+    eprintln!("Watching new journald authentication records. Press Ctrl-C to stop.");
+    let mut parsed = 0usize;
+    let mut ignored = 0usize;
+    let mut malformed = 0usize;
+    let mut read_failure = None;
+    let mut stream_ended = false;
+
+    while !stopping.load(Ordering::SeqCst) {
+        match receiver.recv_timeout(Duration::from_millis(250)) {
+            Ok(Ok(Some(bytes))) => {
+                let line = match std::str::from_utf8(&bytes) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        malformed += 1;
+                        eprintln!("skipped non-UTF-8 journal record: {error}");
+                        continue;
+                    }
+                };
+
+                match parse_journal_record(line, max_event_bytes) {
+                    Ok(Some(event)) => {
+                        println!("{}", serde_json::to_string(&event)?);
+                        parsed += 1;
+                    }
+                    Ok(None) => ignored += 1,
+                    Err(error) => {
+                        malformed += 1;
+                        eprintln!("skipped malformed journal record: {error:#}");
+                    }
+                }
+            }
+            Ok(Ok(None)) => {
+                stream_ended = true;
+                break;
+            }
+            Ok(Err(error)) if error.kind() == ErrorKind::InvalidData => {
+                malformed += 1;
+                eprintln!("skipped oversized journal record");
+            }
+            Ok(Err(error)) => {
+                read_failure = Some(error);
+                break;
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => {
+                stream_ended = true;
+                break;
+            }
+        }
+    }
+
+    if stopping.load(Ordering::SeqCst) || stream_ended || read_failure.is_some() {
+        if child.try_wait()?.is_none() {
+            let _ = child.kill();
+        }
+    }
+
+    let status = child.wait().context("failed waiting for journalctl")?;
+    drop(receiver);
+    if reader_thread.join().is_err() {
+        anyhow::bail!("journal reader thread panicked");
+    }
+
+    if let Some(error) = read_failure {
+        return Err(error).context("journal reader failed");
+    }
+    if !stopping.load(Ordering::SeqCst) && !status.success() {
+        anyhow::bail!("journalctl exited unexpectedly with status {status}");
+    }
+
+    eprintln!(
+        "Watch stopped: {parsed} events, {ignored} ignored, {malformed} malformed"
+    );
+    Ok(())
+}
+
 fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Status => {
             println!("Linux Sentinel {}", env!("CARGO_PKG_VERSION"));
-            println!("Implementation: Rust foundation + offline authentication parser");
+            println!("Implementation: Rust foundation + authentication parser");
             println!("SSH failure-burst rule: implemented (offline analysis)");
-            println!("Live authentication collector: not implemented");
+            println!("Live journald watcher: implemented (read-only)");
             println!("File integrity collector: not implemented");
             println!("Automatic remediation: disabled");
         }
@@ -155,7 +295,7 @@ fn main() -> Result<()> {
             println!(
                 "Journald collector: {}",
                 if config.collectors.journald.enabled {
-                    "enabled (live collection not implemented)"
+                    "enabled (live watcher available via watch-auth)"
                 } else {
                     "disabled"
                 }
@@ -286,6 +426,10 @@ fn main() -> Result<()> {
                 malformed
             );
         }
+        Command::WatchAuth {
+            max_event_bytes,
+            queue_capacity,
+        } => run_live_auth_watch(max_event_bytes, queue_capacity)?,
     }
 
     Ok(())
