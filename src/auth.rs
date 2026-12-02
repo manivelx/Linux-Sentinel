@@ -92,7 +92,7 @@ fn parse_sudo_message(message: &str) -> (Option<AuthEventKind>, Option<String>, 
     let username = kind.as_ref().and_then(|_| {
         let marker = "for user ";
         let tail = message.split_once(marker)?.1;
-        let value = tail.split(|character| character == ' ' || character == '(').next()?;
+        let value = tail.split([' ', '(']).next()?;
         nonempty(value)
     });
 
