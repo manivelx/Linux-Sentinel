@@ -1,12 +1,13 @@
 <p align="center">
-  <img src="./readme-banner.svg" alt="Linux Sentinel — RUST HOST MONITORING · AUTH EVENTS · FILE INTEGRITY" width="100%" />
+  <img src="./readme-banner.svg" alt="Linux Sentinel — RUST HOST MONITORING · JOURNALD · FILE INTEGRITY" width="100%" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Rust-171717?style=for-the-badge&labelColor=10B981" alt="Rust" />
-  <img src="https://img.shields.io/badge/journald-171717?style=for-the-badge&labelColor=10B981" alt="journald" />
-  <img src="https://img.shields.io/badge/File_Integrity-171717?style=for-the-badge&labelColor=10B981" alt="File Integrity" />
-  <img src="https://img.shields.io/badge/Host_Security-171717?style=for-the-badge&labelColor=10B981" alt="Host Security" />
+  <img src="https://img.shields.io/badge/Rust_Core_%C2%B7_Planned-10B981?style=for-the-badge&labelColor=171717" alt="Rust Core · Planned" />
+  <img src="https://img.shields.io/badge/journald_Intake_%C2%B7_Planned-38BDF8?style=for-the-badge&labelColor=171717" alt="journald Intake · Planned" />
+  <img src="https://img.shields.io/badge/SSH_Auth_Signals_%C2%B7_Planned-FBBF24?style=for-the-badge&labelColor=171717" alt="SSH Auth Signals · Planned" />
+  <img src="https://img.shields.io/badge/File_Hash_Baselines_%C2%B7_Planned-A78BFA?style=for-the-badge&labelColor=171717" alt="File Hash Baselines · Planned" />
+  <img src="https://img.shields.io/badge/Evidence_Alerts_%C2%B7_Planned-34D399?style=for-the-badge&labelColor=171717" alt="Evidence Alerts · Planned" />
 </p>
 
 <p align="center">
