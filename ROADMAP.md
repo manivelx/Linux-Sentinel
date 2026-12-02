@@ -1,6 +1,6 @@
 # Linux Sentinel Roadmap
 
-**Current status:** Planning only. Version 1 is intentionally limited to authentication monitoring and file integrity.
+**Current status:** Early development. The Rust CLI/configuration foundation is on `feat/rust-foundation`; host collectors are not implemented.
 
 ## Phase 0 — Platform and threat-model decisions
 
@@ -13,16 +13,17 @@
 
 **Acceptance gate:** supported platform, event-source matrix, permission model, and threat model are approved.
 
-## Phase 1 — Rust workspace and event model
+## Phase 1 — Rust foundation and event model
 
-- [ ] Create a Cargo workspace with focused core, collector, engine, store, and CLI crates only if the implementation benefits from the split.
-- [ ] Add formatting, linting, unit tests, and CI.
+- [x] Create the initial single-package Rust CLI foundation; split into workspace crates only when justified.
+- [x] Add formatting, linting, unit-test, and CI configuration.
 - [ ] Define typed event, entity, evidence, alert, and configuration structures.
-- [ ] Add validated TOML configuration.
-- [ ] Add a read-only inventory/status command.
-- [ ] Add bounded input and queue limits.
+- [x] Add strict, validated TOML configuration.
+- [x] Add a read-only status command.
+- [x] Define configurable event-size and queue-capacity bounds.
+- [ ] Enforce bounded queues in the event pipeline.
 
-**Acceptance gate:** configuration and event schemas validate correctly; inventory works without root; CI checks are configured.
+**Acceptance gate:** configuration and event schemas validate correctly; status works without root; CI checks pass; event processing enforces its configured bounds.
 
 ## Phase 2 — Authentication collector and rules
 
