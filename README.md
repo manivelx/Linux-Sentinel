@@ -1,10 +1,10 @@
-<p><img src="./logo.svg" width="48" alt="Linux Sentinel symbol" /></p>
+<p><img src="./logo.svg" width="64" alt="Linux Sentinel symbol" /></p>
 <h1>Linux Sentinel</h1>
 <p><strong>Host signals. Local evidence. Explainable alerts.</strong></p>
 <p>
-<img src="https://img.shields.io/badge/Rust-DEA584?style=flat-square&labelColor=171717" alt="Rust" />
-<img src="https://img.shields.io/badge/journald-10B981?style=flat-square&labelColor=171717" alt="journald" />
-<img src="https://img.shields.io/badge/File_Integrity-38BDF8?style=flat-square&labelColor=171717" alt="File Integrity" />
+<img src="https://img.shields.io/badge/Rust-DEA584?style=flat&labelColor=20232a" alt="Rust" />
+<img src="https://img.shields.io/badge/journald-10B981?style=flat&labelColor=20232a" alt="journald" />
+<img src="https://img.shields.io/badge/File_Integrity-38BDF8?style=flat&labelColor=20232a" alt="File Integrity" />
 </p>
 
 A planned, lightweight Rust host monitor for Linux authentication visibility and configured file-integrity checks. The initial design prioritises local evidence, bounded storage and transparent rules.
