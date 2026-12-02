@@ -8,8 +8,7 @@ use linux_sentinel::{
 fn journal_fixture_produces_expected_ssh_burst_alert() {
     let events: Vec<SecurityEvent> = include_str!("fixtures/auth-journal.jsonl")
         .lines()
-        .map(|line| parse_journal_record(line, 8_192).expect("fixture record parses"))
-        .flatten()
+        .filter_map(|line| parse_journal_record(line, 8_192).expect("fixture record parses"))
         .collect();
 
     let alerts = detect_ssh_failure_bursts(&events, 5, 300_000_000)
