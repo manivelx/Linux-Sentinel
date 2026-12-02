@@ -1,3 +1,5 @@
-//! Core configuration and domain foundations for Linux Sentinel.
+//! Core domain and configuration foundations for Linux Sentinel.
 
+pub mod auth;
 pub mod config;
+pub mod event;
