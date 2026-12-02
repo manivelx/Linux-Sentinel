@@ -15,12 +15,16 @@ The repository currently contains:
 - An offline parser for newline-delimited `journalctl -o json` records.
 - Fixture replay with bounded input records; it does not access the live journal.
 - A deterministic SSH failure-burst detection rule using event time.
+- A read-only live journal follower that starts a fixed `journalctl` command
+  without a shell and parses its JSON output.
 
-It does **not** yet contain a live journald collector, FIM collector, or persistent
-event store. The parser is not a complete audit trail and only recognises event
-formats covered by its tests.
+Clean-install journal permissions and runtime behaviour still require verification
+on Arch Linux and CachyOS. The watcher streams typed events; live rule evaluation
+and persistent storage are not implemented. FIM is also not implemented.
 
-## Authentication data path
+## Authentication data paths
+
+Offline replay:
 
 ```text
 saved journalctl JSON export
@@ -38,16 +42,31 @@ saved journalctl JSON export
  JSON Lines alerts
 ```
 
-The first rule, `LS-AUTH-SSH-001`, groups failed SSH password events by source
-address. Its default threshold is five failures in a rolling 300-second window.
-It emits one medium-severity alert when the source crosses the threshold, and
-re-arms after the rolling window falls below the threshold. This is a heuristic
-signal; it does not establish attacker intent or guarantee detection of every
-authentication attack.
+Live follow:
 
-The next live collector must use a supported journald interface, have a documented
-read-permission model, expose collector health, and fail independently. It must not
-silently fall back to broad file scraping.
+```text
+journalctl --follow --lines=0 --output=json --no-pager
+        |
+ bounded reader thread
+        |
+ bounded synchronous channel
+        |
+ JSON record validation and parser
+        |
+ typed SecurityEvent JSON Lines output
+```
+
+The live command uses a fixed executable and fixed arguments; no shell or
+user-controlled command string is involved. It is read-only and requires the
+current user to have access to the relevant journal entries. Queue capacity and
+record size are bounded. Ctrl-C triggers child-process shutdown.
+
+The first offline rule, `LS-AUTH-SSH-001`, groups failed SSH password events by
+source address. Its default threshold is five failures in a rolling 300-second
+window. It emits one medium-severity alert when the source crosses the threshold,
+and re-arms after the rolling window falls below the threshold. This is a heuristic
+signal; it does not establish attacker intent or guarantee detection of every
+authentication attack. Live evaluation of this rule is a follow-up task.
 
 ## Event model
 
@@ -60,13 +79,14 @@ Each normalised authentication event contains:
 
 Raw journal records are not copied into a database at this stage. Replay emits
 recognised event kinds as JSON Lines. Malformed and oversized records are skipped
-with a line-numbered diagnostic and included in the final counters.
+with a line-numbered diagnostic in replay mode and included in summary counters.
 
 ## Safety invariants
 
-- Live collectors are disabled by default.
-- Offline replay does not invoke shell commands or read the live journal.
-- Input records are bounded before JSON parsing.
+- Live collection is an explicit CLI action; it is not started by default.
+- Offline replay does not access the live journal.
+- The live watcher invokes a fixed journalctl executable without a shell.
+- Input records and the inter-thread queue are bounded.
 - No telemetry upload or automatic remediation.
 - File-integrity paths must be absolute and explicitly configured.
 - Baseline creation and refresh will require an explicit operator action.
