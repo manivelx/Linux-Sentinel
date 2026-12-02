@@ -1,6 +1,6 @@
 <h1 align="center">Linux Sentinel</h1>
 <p align="center"><strong>Host signals. Local evidence. Explainable alerts.</strong></p>
-<p align="center"><sub>EARLY DEVELOPMENT · OFFLINE AUTH ANALYSIS AVAILABLE</sub></p>
+<p align="center"><sub>EARLY DEVELOPMENT · AUTHENTICATION MONITORING FOUNDATION</sub></p>
 
 A lightweight, local-first Rust project for Linux host security visibility. Version 1 is scoped to authentication monitoring and explicitly configured file-integrity checks.
 
@@ -17,9 +17,10 @@ The `feat/rust-foundation` branch contains:
 - Offline parser for selected SSH and sudo messages from `journalctl -o json` exports.
 - Bounded fixture replay with JSON Lines event output.
 - Deterministic SSH failure-burst detection by source address and event time.
-- Unit tests for parser, input bounds, threshold, source separation, and time-window behaviour.
+- Read-only live journald follow mode using a fixed `journalctl` invocation, a bounded reader thread/channel, and Ctrl-C shutdown.
+- Unit and fixture-to-alert integration tests.
 
-**Important:** this is not yet a live host monitor. Live journald collection, FIM, and persistent storage are not implemented. The parser recognises only the tested message patterns and is not a complete audit trail.
+**Important:** live journal access is implemented but has not yet been validated on clean Arch and CachyOS installations. FIM and persistent storage are not implemented. The parser recognises only tested message patterns and is not a complete audit trail.
 
 ## Build and run
 
@@ -38,7 +39,16 @@ Replay a saved journal export without root privileges or live journal access:
 ```bash
 journalctl -o json --no-pager > journal-export.jsonl
 cargo run -- replay-auth --input journal-export.jsonl
+cargo run -- detect-auth --input journal-export.jsonl
 ```
+
+Follow new journal entries live (read-only):
+
+```bash
+cargo run -- watch-auth
+```
+
+The live watcher starts `journalctl --follow --lines=0 --output=json --no-pager` without a shell, parses only recognised SSH/sudo events, uses a bounded inter-thread queue, and stops on Ctrl-C. It requires the current user to have permission to read the relevant journal entries. Do not add users to privileged groups automatically; verify the local permission policy first.
 
 Analyse SSH failure bursts using the default threshold of 5 failures per source in 300 seconds:
 
@@ -47,7 +57,7 @@ cargo run -- detect-auth --input journal-export.jsonl
 cargo run -- detect-auth --input journal-export.jsonl --threshold 8 --window-seconds 600
 ```
 
-The replay and analysis commands bound each input record, skip malformed/oversized records, and write JSON Lines to stdout. Diagnostics and summary counters go to stderr. The initial rule ID is `LS-AUTH-SSH-001`; it emits a medium-severity alert when one source address crosses the configured failure threshold. This is a heuristic, not proof of malicious activity. Use a controlled lab export; journal records may contain sensitive usernames, addresses, and command context.
+Replay and analysis commands bound each input record, skip malformed/oversized records, and write JSON Lines to stdout. Diagnostics and summary counters go to stderr. The initial rule ID is `LS-AUTH-SSH-001`; it emits a medium-severity alert when one source address crosses the configured failure threshold. This is a heuristic, not proof of malicious activity. Use a controlled lab export; journal records may contain sensitive usernames, addresses, and command context.
 
 ## Version 1 scope
 
