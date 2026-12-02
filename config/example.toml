@@ -1,0 +1,17 @@
+# Linux Sentinel configuration schema v1.
+# Collectors remain disabled until their platform-specific implementations
+# and permission requirements are reviewed.
+
+schema_version = 1
+
+[runtime]
+data_dir = "/var/lib/linux-sentinel"
+max_event_bytes = 65536
+queue_capacity = 1024
+
+[collectors.journald]
+enabled = false
+
+[collectors.file_integrity]
+enabled = false
+paths = []
