@@ -1,6 +1,6 @@
 # Linux Sentinel Roadmap
 
-**Current status:** Early development. Arch Linux and CachyOS are the first platform targets. The Rust CLI, validated configuration, typed authentication events, and offline journal parser are implemented on `feat/rust-foundation`. Live collection and detection are not implemented.
+**Current status:** Early development. Arch Linux and CachyOS are the first platform targets. The Rust CLI, validated configuration, typed authentication events, offline journal parser/replay, and first SSH failure-burst rule are implemented on `feat/rust-foundation`. Live collection and FIM are not implemented.
 
 ## Phase 0 — Platform and threat-model decisions
 
@@ -33,13 +33,14 @@
 - [x] Implement offline parsing for selected SSH failed/successful login, invalid-user, and sudo session messages.
 - [x] Add fixture replay that does not require root.
 - [x] Add positive, benign, malformed, and oversized parser tests.
+- [x] Implement event-time SSH authentication failure burst detection per source address.
+- [x] Add threshold, source-separation, success-exclusion, event-order, and window-expiry tests.
+- [x] Add CLI analysis command with configurable threshold and time window.
 - [ ] Implement live journald ingestion for Arch Linux and CachyOS.
-- [ ] Add deterministic match and threshold rules using event time.
-- [ ] Add a small initial rule set (including SSH authentication failure bursts).
-- [ ] Add positive and benign/negative fixtures per detection rule.
-- [ ] Track collector health and dropped-event counters.
+- [ ] Add additional detection rules and benign/negative fixtures per rule.
+- [ ] Track live collector health and dropped-event counters.
 
-**Acceptance gate:** a fixture produces the expected alert; benign fixture does not; malformed log input does not crash the process; live collector permissions and failure modes are documented.
+**Acceptance gate:** fixture produces expected alert; benign fixture does not; malformed log input does not crash the process; live collector permissions and failure modes are documented.
 
 ## Phase 3 — File integrity
 
