@@ -21,14 +21,12 @@
 **Initial scope:** Authentication/journald monitoring and configured file-integrity monitoring.
 
 <h2 align="center">• purpose •</h2>
-<hr />
 
 Linux Sentinel aims to help Linux administrators and security practitioners understand selected host-security events. Version 1 prioritises a small, reliable, testable monitor over broad EDR-like coverage.
 
 The first release will collect selected authentication events and monitor explicitly configured sensitive files. It will apply transparent rules and report evidence. It will not use AI or automatically remediate the host.
 
 <h2 align="center">• version 1 scope •</h2>
-<hr />
 
 ### Authentication monitoring
 - Parse relevant journald/authentication records.
@@ -49,7 +47,6 @@ The first release will collect selected authentication events and monitor explic
 - Map to MITRE ATT&CK only where the mapping is verified and appropriate.
 
 <h2 align="center">• deferred beyond v1 •</h2>
-<hr />
 
 The following are future possibilities, not current commitments:
 - Process execution monitoring and process-tree correlation.
@@ -60,7 +57,6 @@ The following are future possibilities, not current commitments:
 - Dashboard and automated response.
 
 <h2 align="center">• proposed architecture •</h2>
-<hr />
 
     Authentication/journald collector ----\
                                             -> bounded event channel
@@ -74,7 +70,6 @@ The following are future possibilities, not current commitments:
 Collectors should be independently configurable and report their health. A collector failure must not silently disable other sources.
 
 <h2 align="center">• technology direction •</h2>
-<hr />
 
 - **Rust:** core, collectors, event processing, and CLI.
 - **SQLite:** local event/alert storage with retention limits.
@@ -86,7 +81,6 @@ Collectors should be independently configurable and report their health. A colle
 Exact crate choices and supported distribution versions will be verified during implementation rather than assumed in advance.
 
 <h2 align="center">• security and privacy •</h2>
-<hr />
 
 - Run unprivileged by default; document the exact permissions required by each collector.
 - Do not upload host telemetry by default.
@@ -97,6 +91,5 @@ Exact crate choices and supported distribution versions will be verified during 
 - Allow each collector to be disabled independently.
 
 <h2 align="center">• current status •</h2>
-<hr />
 
 No collector, rule engine, database, or CLI is implemented yet. See ROADMAP.md for the staged build plan. A feature is complete only when implementation, tests, documentation, and real validation output exist.
