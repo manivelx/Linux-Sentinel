@@ -137,9 +137,15 @@ struct LiveSourceWindow {
 }
 impl SshFailureBurstDetector {
     pub fn new(threshold: usize, window_micros: u64, max_sources: usize) -> Result<Self> {
-        if threshold < 2 { bail!("SSH failure threshold must be at least 2"); }
-        if window_micros == 0 { bail!("SSH failure window must be greater than zero"); }
-        if max_sources == 0 { bail!("maximum tracked SSH sources must be greater than zero"); }
+        if !(2..=1_024).contains(&threshold) {
+            bail!("SSH failure threshold must be between 2 and 1024");
+        }
+        if window_micros == 0 {
+            bail!("SSH failure window must be greater than zero");
+        }
+        if !(1..=4_096).contains(&max_sources) {
+            bail!("maximum tracked SSH sources must be between 1 and 4096");
+        }
         Ok(Self {
             threshold, window_micros, max_sources, max_seen_timestamp: None,
             sources: BTreeMap::new(), late_dropped_events: 0, capacity_dropped_events: 0,
@@ -311,6 +317,15 @@ mod tests {
         assert_eq!(alerts[0].window_end_micros, 3);
     }
 
+
+    #[test]
+    fn live_detector_rejects_unbounded_configuration() {
+        assert!(SshFailureBurstDetector::new(1, 10, 1).is_err());
+        assert!(SshFailureBurstDetector::new(1_025, 10, 1).is_err());
+        assert!(SshFailureBurstDetector::new(2, 0, 1).is_err());
+        assert!(SshFailureBurstDetector::new(2, 10, 0).is_err());
+        assert!(SshFailureBurstDetector::new(2, 10, 4_097).is_err());
+    }
 
     #[test]
     fn live_detector_alerts_at_threshold_and_only_once() {
