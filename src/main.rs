@@ -101,7 +101,7 @@ fn read_bounded_line<R: BufRead>(reader: &mut R, max_bytes: usize) -> io::Result
                 break;
             }
 
-            let newline = available.iter().position(|byte| *byte == b'\n');
+            let newline = available.iter().position(|byte| *byte == b'\\n');
             let consumed = newline.map_or(available.len(), |index| index + 1);
             let chunk = if oversized {
                 Vec::new()
@@ -118,7 +118,7 @@ fn read_bounded_line<R: BufRead>(reader: &mut R, max_bytes: usize) -> io::Result
         if !oversized {
             line.extend_from_slice(&chunk);
             let content_len = line.len().saturating_sub(usize::from(
-                found_newline && line.last() == Some(&b'\n'),
+                found_newline && line.last() == Some(&b'\\n'),
             ));
             if content_len > max_bytes {
                 oversized = true;
@@ -138,10 +138,10 @@ fn read_bounded_line<R: BufRead>(reader: &mut R, max_bytes: usize) -> io::Result
         ));
     }
 
-    if line.last() == Some(&b'\n') {
+    if line.last() == Some(&b'\\n') {
         line.pop();
     }
-    if line.last() == Some(&b'\r') {
+    if line.last() == Some(&b'\\r') {
         line.pop();
     }
     Ok(Some(line))
@@ -251,10 +251,10 @@ fn run_live_auth_watch(max_event_bytes: usize, queue_capacity: usize) -> Result<
         }
     }
 
-    if stopping.load(Ordering::SeqCst) || stream_ended || read_failure.is_some() {
-        if child.try_wait()?.is_none() {
-            let _ = child.kill();
-        }
+    if (stopping.load(Ordering::SeqCst) || stream_ended || read_failure.is_some())
+        && child.try_wait()?.is_none()
+    {
+        let _ = child.kill();
     }
 
     let status = child.wait().context("failed waiting for journalctl")?;
@@ -270,9 +270,7 @@ fn run_live_auth_watch(max_event_bytes: usize, queue_capacity: usize) -> Result<
         anyhow::bail!("journalctl exited unexpectedly with status {status}");
     }
 
-    eprintln!(
-        "Watch stopped: {parsed} events, {ignored} ignored, {malformed} malformed"
-    );
+    eprintln!("Watch stopped: {parsed} events, {ignored} ignored, {malformed} malformed");
     Ok(())
 }
 
