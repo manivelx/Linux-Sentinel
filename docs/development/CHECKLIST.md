@@ -24,23 +24,24 @@
 - [x] User-local `cargo test --all-targets --all-features` passed: 30 library + 4 CLI + 1 integration = 35 passed, 0 failed.
 - [ ] Decide and commit the generated, untracked `Cargo.lock`. Evidence so far: `cargo metadata --locked --no-deps --format-version 1` exited 0; local `git status` showed `?? Cargo.lock`; it is not tracked on the branch.
 
-## Live journald / SSH validation — current phase
+## Live journald / SSH validation
 
 - [x] Confirm CachyOS and kernel on user's host: CachyOS, `6.18.66-1-cachyos-lts` (2026-12-03 user output).
 - [x] Confirm `systemd-journald` active and `journalctl --version` available (systemd 262.2).
 - [x] Confirm current user can read journal records with `journalctl -n 3 --output=json --no-pager`.
 - [x] Confirm live watcher CLI options and defaults with `cargo run -- watch-auth --help`.
-- [x] Confirm watcher starts and remains active; Ctrl-C exits cleanly. Evidence: user ran `cargo run -- watch-auth`; final summary: 0 events, 0 alerts, 0 ignored, 0 malformed, 0 late drops, 0 capacity drops, 0 sources tracked.
+- [x] Confirm watcher starts and remains active; Ctrl-C exits cleanly. Initial idle run summary: 0 events, 0 alerts, 0 ignored, 0 malformed, 0 late drops, 0 capacity drops, 0 sources tracked.
 - [x] Confirm OpenSSH server binary exists and version is OpenSSH 10.6p2 / OpenSSL 4.1.1.
 - [x] Confirm default sshd configuration passes `sshd -t` (exit code 0).
-- [x] Confirm system SSH service is inactive/disabled and no SSH listener was present in the preflight snapshot. No service/config changes made.
+- [x] Confirm system SSH service was inactive/disabled and no SSH listener was present in the preflight snapshot. No service/config changes made.
 - [x] Inspect parser patterns: accepts sshd `Failed password for ... from ...`, `Accepted password/publickey/keyboard-interactive`, and `Invalid user ...`; burst detector counts only `SshLoginFailed` events with timestamp and remote address.
 - [x] Confirm `cargo metadata --locked --no-deps --format-version 1` exits 0.
-- [ ] Verify actual OpenSSH journal message shape from the temporary test server.
-- [ ] Verify watcher parses real live SSH failures into event JSON.
-- [ ] Verify threshold crossing emits `LS-AUTH-SSH-001` alert JSON from live input.
-- [ ] Verify controlled test shutdown and final counters after events.
-- [ ] Document CachyOS live end-to-end result and any limitations.
+- [x] Verify actual OpenSSH journal message shape from the temporary test server. Evidence: five `Invalid user ls-sentinel-probe` and five `Failed password for invalid user ls-sentinel-probe` records; `SYSLOG_IDENTIFIER=sshd`, `_TRANSPORT=syslog`. Temporary server used `127.0.0.1:22222`, `UsePAM no`, and a nonexistent username.
+- [x] Verify watcher parses real live SSH failures into event JSON. Evidence: 10 parsed events (five `ssh_invalid_user`, five `ssh_login_failed`), all with remote address `127.0.0.1` and username `ls-sentinel-probe`.
+- [x] Verify threshold crossing emits `LS-AUTH-SSH-001` alert JSON from live input. Evidence: one medium alert, `observed_failures=5`, `threshold=5`, source `127.0.0.1`, username `ls-sentinel-probe`.
+- [x] Verify controlled test shutdown and final counters after events. Evidence: watcher summary: 10 events, 1 alert, 22 ignored, 0 malformed, 0 late events dropped, 0 events dropped at source capacity, 1 source tracked.
+- [x] Confirm temporary listener cleanup. Evidence: `ss -ltnp '( sport = :22222 )'` showed no listener after stopping the test daemon.
+- [x] Document CachyOS live end-to-end result and limitations in `PLAN.md`. Test used temporary foreground sshd via `systemd-cat --identifier=sshd`; journal records had `_SYSTEMD_UNIT=session-2.scope`, so parser match was via `SYSLOG_IDENTIFIER`. SSH client displayed `Too many authentication failures` disconnects, but five failed-password records were confirmed by journal and watcher output.
 - [ ] Validate on a clean Arch environment before claiming Arch runtime support.
 
 ## Remaining product phases
@@ -56,7 +57,7 @@
 
 ## Current blockers and decisions
 
-- Actual SSH live-event validation is pending. Existing system SSH is disabled; the test must remain loopback-only and temporary.
+- CachyOS live SSH validation passed. Arch runtime validation remains outstanding.
 - `Cargo.lock` is generated and valid under Cargo metadata, but is untracked locally and absent from the repository. Do not discard it; review and commit deliberately.
 - Two local Git stashes were reported by the user and must remain untouched:
   - `linux-sentinel-before-live-detection-sync`
