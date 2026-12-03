@@ -3,7 +3,7 @@
 //! This module performs no privileged access and does not invoke journalctl.
 //! Live collection is a separate, explicitly gated implementation step.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
 use crate::event::{AuthEventKind, SecurityEvent};
@@ -22,9 +22,13 @@ pub fn parse_journal_record(line: &str, max_bytes: usize) -> Result<Option<Secur
     let identifier = string_field(&record, "SYSLOG_IDENTIFIER");
     let unit = string_field(&record, "_SYSTEMD_UNIT");
     let is_sshd = identifier.as_deref() == Some("sshd")
-        || unit.as_deref().is_some_and(|value| value.starts_with("sshd"));
+        || unit
+            .as_deref()
+            .is_some_and(|value| value.starts_with("sshd"));
     let is_sudo = identifier.as_deref() == Some("sudo")
-        || unit.as_deref().is_some_and(|value| value.starts_with("sudo"));
+        || unit
+            .as_deref()
+            .is_some_and(|value| value.starts_with("sudo"));
 
     let (kind, username, remote_address) = if is_sshd {
         parse_sshd_message(&message)
@@ -38,8 +42,8 @@ pub fn parse_journal_record(line: &str, max_bytes: usize) -> Result<Option<Secur
         return Ok(None);
     };
 
-    let timestamp_micros = string_field(&record, "__REALTIME_TIMESTAMP")
-        .and_then(|value| value.parse::<u64>().ok());
+    let timestamp_micros =
+        string_field(&record, "__REALTIME_TIMESTAMP").and_then(|value| value.parse::<u64>().ok());
 
     Ok(Some(SecurityEvent {
         schema_version: 1,
@@ -61,20 +65,33 @@ fn parse_sshd_message(message: &str) -> (Option<AuthEventKind>, Option<String>, 
     if let Some(rest) = message.strip_prefix("Failed password for ") {
         let (identity, remote) = split_remote(rest);
         let username = identity.strip_prefix("invalid user ").unwrap_or(identity);
-        return (Some(AuthEventKind::SshLoginFailed), nonempty(username), remote);
+        return (
+            Some(AuthEventKind::SshLoginFailed),
+            nonempty(username),
+            remote,
+        );
     }
 
-    if let Some(rest) = message.strip_prefix("Accepted password for ")
+    if let Some(rest) = message
+        .strip_prefix("Accepted password for ")
         .or_else(|| message.strip_prefix("Accepted publickey for "))
         .or_else(|| message.strip_prefix("Accepted keyboard-interactive/pam for "))
     {
         let (identity, remote) = split_remote(rest);
-        return (Some(AuthEventKind::SshLoginSucceeded), nonempty(identity), remote);
+        return (
+            Some(AuthEventKind::SshLoginSucceeded),
+            nonempty(identity),
+            remote,
+        );
     }
 
     if let Some(rest) = message.strip_prefix("Invalid user ") {
         let (identity, remote) = split_remote(rest);
-        return (Some(AuthEventKind::SshInvalidUser), nonempty(identity), remote);
+        return (
+            Some(AuthEventKind::SshInvalidUser),
+            nonempty(identity),
+            remote,
+        );
     }
 
     (None, None, None)
@@ -124,15 +141,21 @@ mod tests {
             "_SYSTEMD_UNIT": if identifier == "sshd" { "sshd.service" } else { "sudo.service" },
             "_HOSTNAME": "sentinel-lab",
             "__REALTIME_TIMESTAMP": "1796234400123456"
-        }).to_string()
+        })
+        .to_string()
     }
 
     #[test]
     fn parses_failed_ssh_login() {
         let event = parse_journal_record(
-            &record("sshd", "Failed password for alice from 192.0.2.10 port 51234 ssh2"),
+            &record(
+                "sshd",
+                "Failed password for alice from 192.0.2.10 port 51234 ssh2",
+            ),
             4096,
-        ).unwrap().unwrap();
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(event.kind, AuthEventKind::SshLoginFailed);
         assert_eq!(event.username.as_deref(), Some("alice"));
         assert_eq!(event.remote_address.as_deref(), Some("192.0.2.10"));
@@ -142,9 +165,14 @@ mod tests {
     #[test]
     fn parses_failed_login_for_invalid_user() {
         let event = parse_journal_record(
-            &record("sshd", "Failed password for invalid user mallory from 198.51.100.8 port 22 ssh2"),
+            &record(
+                "sshd",
+                "Failed password for invalid user mallory from 198.51.100.8 port 22 ssh2",
+            ),
             4096,
-        ).unwrap().unwrap();
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(event.kind, AuthEventKind::SshLoginFailed);
         assert_eq!(event.username.as_deref(), Some("mallory"));
     }
@@ -152,9 +180,14 @@ mod tests {
     #[test]
     fn parses_accepted_public_key_login() {
         let event = parse_journal_record(
-            &record("sshd", "Accepted publickey for deploy from 203.0.113.7 port 22 ssh2"),
+            &record(
+                "sshd",
+                "Accepted publickey for deploy from 203.0.113.7 port 22 ssh2",
+            ),
             4096,
-        ).unwrap().unwrap();
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(event.kind, AuthEventKind::SshLoginSucceeded);
         assert_eq!(event.username.as_deref(), Some("deploy"));
     }
@@ -164,7 +197,9 @@ mod tests {
         let event = parse_journal_record(
             &record("sshd", "Invalid user guest from 192.0.2.44 port 22"),
             4096,
-        ).unwrap().unwrap();
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(event.kind, AuthEventKind::SshInvalidUser);
         assert_eq!(event.remote_address.as_deref(), Some("192.0.2.44"));
     }
@@ -172,25 +207,36 @@ mod tests {
     #[test]
     fn parses_sudo_session_open_and_close() {
         let opened = parse_journal_record(
-            &record("sudo", "pam_unix(sudo:session): session opened for user root(uid=0) by alice(uid=1000)"),
+            &record(
+                "sudo",
+                "pam_unix(sudo:session): session opened for user root(uid=0) by alice(uid=1000)",
+            ),
             4096,
-        ).unwrap().unwrap();
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(opened.kind, AuthEventKind::SudoSessionOpened);
         assert_eq!(opened.username.as_deref(), Some("root"));
 
         let closed = parse_journal_record(
-            &record("sudo", "pam_unix(sudo:session): session closed for user root"),
+            &record(
+                "sudo",
+                "pam_unix(sudo:session): session closed for user root",
+            ),
             4096,
-        ).unwrap().unwrap();
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(closed.kind, AuthEventKind::SudoSessionClosed);
     }
 
     #[test]
     fn ignores_unrelated_journal_records() {
-        assert!(parse_journal_record(
-            &record("kernel", "usb device connected"),
-            4096,
-        ).unwrap().is_none());
+        assert!(
+            parse_journal_record(&record("kernel", "usb device connected"), 4096,)
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]

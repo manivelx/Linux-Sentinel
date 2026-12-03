@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::event::{AuthEventKind, SecurityEvent};
@@ -115,7 +115,6 @@ pub fn detect_ssh_failure_bursts(
     Ok(alerts)
 }
 
-
 /// Bounded incremental SSH failure-burst detector for live event streams.
 #[derive(Debug, Clone)]
 pub struct SshFailureBurstDetector {
@@ -128,7 +127,10 @@ pub struct SshFailureBurstDetector {
     capacity_dropped_events: u64,
 }
 #[derive(Debug, Clone)]
-struct FailureSample { timestamp_micros: u64, username: Option<String> }
+struct FailureSample {
+    timestamp_micros: u64,
+    username: Option<String>,
+}
 #[derive(Debug, Clone, Default)]
 struct LiveSourceWindow {
     failures: VecDeque<FailureSample>,
@@ -147,29 +149,47 @@ impl SshFailureBurstDetector {
             bail!("maximum tracked SSH sources must be between 1 and 4096");
         }
         Ok(Self {
-            threshold, window_micros, max_sources, max_seen_timestamp: None,
-            sources: BTreeMap::new(), late_dropped_events: 0, capacity_dropped_events: 0,
+            threshold,
+            window_micros,
+            max_sources,
+            max_seen_timestamp: None,
+            sources: BTreeMap::new(),
+            late_dropped_events: 0,
+            capacity_dropped_events: 0,
         })
     }
 
     /// Evaluate one event. Bounded out-of-order timestamps are sorted per source.
     /// Events older than the global event-time watermark are counted and ignored.
     pub fn process(&mut self, event: &SecurityEvent) -> Option<Alert> {
-        if event.kind != AuthEventKind::SshLoginFailed { return None; }
-        let (Some(timestamp), Some(address)) = (event.timestamp_micros, event.remote_address.as_ref()) else {
+        if event.kind != AuthEventKind::SshLoginFailed {
+            return None;
+        }
+        let (Some(timestamp), Some(address)) =
+            (event.timestamp_micros, event.remote_address.as_ref())
+        else {
             return None;
         };
-        let latest = self.max_seen_timestamp.map_or(timestamp, |seen| seen.max(timestamp));
+        let latest = self
+            .max_seen_timestamp
+            .map_or(timestamp, |seen| seen.max(timestamp));
         let watermark = latest.saturating_sub(self.window_micros);
         self.max_seen_timestamp = Some(latest);
 
         for state in self.sources.values_mut() {
-            while state.failures.front().is_some_and(|sample| sample.timestamp_micros < watermark) {
+            while state
+                .failures
+                .front()
+                .is_some_and(|sample| sample.timestamp_micros < watermark)
+            {
                 state.failures.pop_front();
             }
-            if state.failures.len() < self.threshold { state.alerted = false; }
+            if state.failures.len() < self.threshold {
+                state.alerted = false;
+            }
         }
-        self.sources.retain(|_, state| state.last_seen_micros >= watermark);
+        self.sources
+            .retain(|_, state| state.last_seen_micros >= watermark);
 
         if timestamp < watermark {
             self.late_dropped_events = self.late_dropped_events.saturating_add(1);
@@ -181,32 +201,60 @@ impl SshFailureBurstDetector {
         }
         let state = self.sources.entry(address.clone()).or_default();
         state.last_seen_micros = state.last_seen_micros.max(timestamp);
-        let sample = FailureSample { timestamp_micros: timestamp, username: event.username.clone() };
-        let insert_at = state.failures.iter()
+        let sample = FailureSample {
+            timestamp_micros: timestamp,
+            username: event.username.clone(),
+        };
+        let insert_at = state
+            .failures
+            .iter()
             .position(|existing| existing.timestamp_micros > timestamp)
             .unwrap_or(state.failures.len());
         state.failures.insert(insert_at, sample);
-        while state.failures.len() > self.threshold { state.failures.pop_front(); }
-        if state.failures.len() < self.threshold || state.alerted { return None; }
+        while state.failures.len() > self.threshold {
+            state.failures.pop_front();
+        }
+        if state.failures.len() < self.threshold || state.alerted {
+            return None;
+        }
 
-        let mut usernames: Vec<String> = state.failures.iter()
-            .filter_map(|sample| sample.username.clone()).collect();
+        let mut usernames: Vec<String> = state
+            .failures
+            .iter()
+            .filter_map(|sample| sample.username.clone())
+            .collect();
         usernames.sort();
         usernames.dedup();
         let alert = Alert {
-            schema_version: 1, rule_id: SSH_FAILURE_BURST_RULE_ID.to_owned(), rule_version: 1,
-            severity: Severity::Medium, source_address: address.clone(),
-            observed_failures: state.failures.len(), threshold: self.threshold,
-            window_start_micros: state.failures.front().map_or(timestamp, |s| s.timestamp_micros),
-            window_end_micros: state.failures.back().map_or(timestamp, |s| s.timestamp_micros),
+            schema_version: 1,
+            rule_id: SSH_FAILURE_BURST_RULE_ID.to_owned(),
+            rule_version: 1,
+            severity: Severity::Medium,
+            source_address: address.clone(),
+            observed_failures: state.failures.len(),
+            threshold: self.threshold,
+            window_start_micros: state
+                .failures
+                .front()
+                .map_or(timestamp, |s| s.timestamp_micros),
+            window_end_micros: state
+                .failures
+                .back()
+                .map_or(timestamp, |s| s.timestamp_micros),
             usernames,
         };
         state.alerted = true;
         Some(alert)
     }
-    pub fn late_dropped_events(&self) -> u64 { self.late_dropped_events }
-    pub fn capacity_dropped_events(&self) -> u64 { self.capacity_dropped_events }
-    pub fn tracked_sources(&self) -> usize { self.sources.len() }
+    pub fn late_dropped_events(&self) -> u64 {
+        self.late_dropped_events
+    }
+    pub fn capacity_dropped_events(&self) -> u64 {
+        self.capacity_dropped_events
+    }
+    pub fn tracked_sources(&self) -> usize {
+        self.sources.len()
+    }
 }
 
 #[cfg(test)]
@@ -269,7 +317,11 @@ mod tests {
             failure(3, "192.0.2.1", "alice"),
             failure(4, "192.0.2.1", "alice"),
         ];
-        assert!(detect_ssh_failure_bursts(&events, 5, 300).unwrap().is_empty());
+        assert!(
+            detect_ssh_failure_bursts(&events, 5, 300)
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]
@@ -280,7 +332,11 @@ mod tests {
             failure(3, "192.0.2.1", "alice"),
             failure(4, "192.0.2.2", "alice"),
         ];
-        assert!(detect_ssh_failure_bursts(&events, 3, 300).unwrap().is_empty());
+        assert!(
+            detect_ssh_failure_bursts(&events, 3, 300)
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]
@@ -290,7 +346,11 @@ mod tests {
             success(2, "192.0.2.1"),
             failure(3, "192.0.2.1", "alice"),
         ];
-        assert!(detect_ssh_failure_bursts(&events, 3, 300).unwrap().is_empty());
+        assert!(
+            detect_ssh_failure_bursts(&events, 3, 300)
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]
@@ -301,7 +361,11 @@ mod tests {
             failure(40, "192.0.2.1", "alice"),
             failure(60, "192.0.2.1", "alice"),
         ];
-        assert!(detect_ssh_failure_bursts(&events, 3, 10).unwrap().is_empty());
+        assert!(
+            detect_ssh_failure_bursts(&events, 3, 10)
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]
@@ -316,7 +380,6 @@ mod tests {
         assert_eq!(alerts[0].window_start_micros, 1);
         assert_eq!(alerts[0].window_end_micros, 3);
     }
-
 
     #[test]
     fn live_detector_rejects_unbounded_configuration() {

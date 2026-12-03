@@ -4,9 +4,9 @@ use std::{
     path::PathBuf,
     process::{Command as ProcessCommand, Stdio},
     sync::{
-        atomic::{AtomicBool, Ordering},
-        mpsc::{sync_channel, RecvTimeoutError},
         Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{RecvTimeoutError, sync_channel},
     },
     thread,
     time::Duration,
@@ -17,7 +17,7 @@ use clap::{Parser, Subcommand};
 use linux_sentinel::{
     auth::parse_journal_record,
     config::SentinelConfig,
-    rules::{detect_ssh_failure_bursts, SshFailureBurstDetector},
+    rules::{SshFailureBurstDetector, detect_ssh_failure_bursts},
 };
 
 const DEFAULT_MAX_EVENT_BYTES: usize = 65_536;
@@ -27,7 +27,11 @@ const DEFAULT_SSH_FAILURE_WINDOW_SECONDS: u64 = 300;
 const DEFAULT_MAX_TRACKED_SOURCES: usize = 4_096;
 
 #[derive(Debug, Parser)]
-#[command(name = "linux-sentinel", version, about = "Local-first Linux host security monitor")]
+#[command(
+    name = "linux-sentinel",
+    version,
+    about = "Local-first Linux host security monitor"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -129,9 +133,9 @@ fn read_bounded_line<R: BufRead>(reader: &mut R, max_bytes: usize) -> io::Result
 
         if !oversized {
             line.extend_from_slice(&chunk);
-            let content_len = line.len().saturating_sub(usize::from(
-                found_newline && line.last() == Some(&b'\n'),
-            ));
+            let content_len = line
+                .len()
+                .saturating_sub(usize::from(found_newline && line.last() == Some(&b'\n')));
             if content_len > max_bytes {
                 oversized = true;
                 line.clear();
@@ -166,12 +170,19 @@ fn validate_max_event_bytes(max_event_bytes: usize) -> Result<()> {
     Ok(())
 }
 
-fn run_live_auth_watch(max_event_bytes: usize, queue_capacity: usize, threshold: usize, window_seconds: u64, max_tracked_sources: usize) -> Result<()> {
+fn run_live_auth_watch(
+    max_event_bytes: usize,
+    queue_capacity: usize,
+    threshold: usize,
+    window_seconds: u64,
+    max_tracked_sources: usize,
+) -> Result<()> {
     validate_max_event_bytes(max_event_bytes)?;
     if !(16..=65_536).contains(&queue_capacity) {
         anyhow::bail!("--queue-capacity must be between 16 and 65536");
     }
-    let window_micros = window_seconds.checked_mul(1_000_000)
+    let window_micros = window_seconds
+        .checked_mul(1_000_000)
         .context("--window-seconds is too large")?;
     let mut detector = SshFailureBurstDetector::new(threshold, window_micros, max_tracked_sources)?;
 
@@ -189,7 +200,10 @@ fn run_live_auth_watch(max_event_bytes: usize, queue_capacity: usize, threshold:
         .spawn()
         .context("failed to start journalctl; verify systemd and journal read permissions")?;
 
-    let stdout = child.stdout.take().context("journalctl stdout was unavailable")?;
+    let stdout = child
+        .stdout
+        .take()
+        .context("journalctl stdout was unavailable")?;
     let (sender, receiver) = sync_channel::<io::Result<Option<Vec<u8>>>>(queue_capacity);
 
     let reader_thread = thread::spawn(move || {
@@ -290,7 +304,12 @@ fn run_live_auth_watch(max_event_bytes: usize, queue_capacity: usize, threshold:
         anyhow::bail!("journalctl exited unexpectedly with status {status}");
     }
 
-    eprintln!("Watch stopped: {parsed} events, {alerts} alerts, {ignored} ignored, {malformed} malformed, {} late events dropped, {} events dropped at source capacity, {} sources tracked", detector.late_dropped_events(), detector.capacity_dropped_events(), detector.tracked_sources());
+    eprintln!(
+        "Watch stopped: {parsed} events, {alerts} alerts, {ignored} ignored, {malformed} malformed, {} late events dropped, {} events dropped at source capacity, {} sources tracked",
+        detector.late_dropped_events(),
+        detector.capacity_dropped_events(),
+        detector.tracked_sources()
+    );
     Ok(())
 }
 
@@ -376,9 +395,7 @@ fn main() -> Result<()> {
                 }
             }
 
-            eprintln!(
-                "Replay complete: {parsed} events, {ignored} ignored, {malformed} malformed"
-            );
+            eprintln!("Replay complete: {parsed} events, {ignored} ignored, {malformed} malformed");
         }
         Command::DetectAuth {
             input,
@@ -450,7 +467,13 @@ fn main() -> Result<()> {
             threshold,
             window_seconds,
             max_tracked_sources,
-        } => run_live_auth_watch(max_event_bytes, queue_capacity, threshold, window_seconds, max_tracked_sources)?,
+        } => run_live_auth_watch(
+            max_event_bytes,
+            queue_capacity,
+            threshold,
+            window_seconds,
+            max_tracked_sources,
+        )?,
     }
 
     Ok(())
@@ -463,8 +486,14 @@ mod tests {
     #[test]
     fn bounded_reader_reads_lines_and_eof() {
         let mut reader = BufReader::new(&b"one\ntwo\n"[..]);
-        assert_eq!(read_bounded_line(&mut reader, 8).unwrap(), Some(b"one".to_vec()));
-        assert_eq!(read_bounded_line(&mut reader, 8).unwrap(), Some(b"two".to_vec()));
+        assert_eq!(
+            read_bounded_line(&mut reader, 8).unwrap(),
+            Some(b"one".to_vec())
+        );
+        assert_eq!(
+            read_bounded_line(&mut reader, 8).unwrap(),
+            Some(b"two".to_vec())
+        );
         assert_eq!(read_bounded_line(&mut reader, 8).unwrap(), None);
     }
 
@@ -475,19 +504,28 @@ mod tests {
             read_bounded_line(&mut reader, 4).unwrap_err().kind(),
             ErrorKind::InvalidData
         );
-        assert_eq!(read_bounded_line(&mut reader, 4).unwrap(), Some(b"ok".to_vec()));
+        assert_eq!(
+            read_bounded_line(&mut reader, 4).unwrap(),
+            Some(b"ok".to_vec())
+        );
     }
 
     #[test]
     fn bounded_reader_accepts_exact_limit_with_trailing_newline() {
         let mut reader = BufReader::new(&b"1234\n"[..]);
-        assert_eq!(read_bounded_line(&mut reader, 4).unwrap(), Some(b"1234".to_vec()));
+        assert_eq!(
+            read_bounded_line(&mut reader, 4).unwrap(),
+            Some(b"1234".to_vec())
+        );
     }
 
     #[test]
     fn bounded_reader_accepts_final_line_without_newline() {
         let mut reader = BufReader::new(&b"last"[..]);
-        assert_eq!(read_bounded_line(&mut reader, 4).unwrap(), Some(b"last".to_vec()));
+        assert_eq!(
+            read_bounded_line(&mut reader, 4).unwrap(),
+            Some(b"last".to_vec())
+        );
         assert_eq!(read_bounded_line(&mut reader, 4).unwrap(), None);
     }
 }

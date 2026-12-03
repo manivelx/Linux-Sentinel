@@ -1,6 +1,6 @@
 use std::{collections::HashSet, path::PathBuf};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
 const MIN_EVENT_BYTES: usize = 1_024;
@@ -71,7 +71,10 @@ impl SentinelConfig {
 
     pub fn validate(&self) -> Result<()> {
         if self.schema_version != 1 {
-            bail!("unsupported schema_version {}; expected 1", self.schema_version);
+            bail!(
+                "unsupported schema_version {}; expected 1",
+                self.schema_version
+            );
         }
 
         if !self.runtime.data_dir.is_absolute() {
@@ -100,8 +103,7 @@ impl SentinelConfig {
             }
         }
 
-        if self.collectors.file_integrity.enabled
-            && self.collectors.file_integrity.paths.is_empty()
+        if self.collectors.file_integrity.enabled && self.collectors.file_integrity.paths.is_empty()
         {
             bail!("file_integrity is enabled but no paths are configured");
         }
@@ -164,7 +166,11 @@ mod tests {
     #[test]
     fn rejects_relative_fim_path() {
         let mut config = valid_config();
-        config.collectors.file_integrity.paths.push(PathBuf::from("etc/ssh"));
+        config
+            .collectors
+            .file_integrity
+            .paths
+            .push(PathBuf::from("etc/ssh"));
         assert!(config.validate().is_err());
     }
 
