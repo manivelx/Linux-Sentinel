@@ -88,4 +88,4 @@ Rules must be deterministic, versioned, and backed by evidence. Every rule needs
 - Restrictive permissions for local evidence.
 - No automatic remediation, quarantine, deletion, or service modification.
 
-See [ROADMAP.md](ROADMAP.md) and [docs/architecture.md](docs/architecture.md).
+Project tracking: [Development Plan](docs/development/PLAN.md) · [Checklist](docs/development/CHECKLIST.md) · [Roadmap](ROADMAP.md) · [Architecture](docs/architecture.md).
