@@ -35,7 +35,7 @@ Linux Sentinel is a local-first Rust Linux host security monitor. Initial suppor
 
 ## Phase B — Live authentication runtime validation
 
-**Current focus.**
+**Current focus: CachyOS live end-to-end test passed; clean Arch validation remains.**
 
 1. Finish read-only environment preflight.
 2. Validate live watcher startup, steady-state operation, and Ctrl-C shutdown.
@@ -45,6 +45,8 @@ Linux Sentinel is a local-first Rust Linux host security monitor. Initial suppor
 6. Confirm journal records, parsed event JSON, alert JSON, threshold behavior, and shutdown summary.
 7. Record the exact distro, kernel, OpenSSH/systemd versions, commands, results, and limitations.
 8. Repeat on a clean Arch environment before claiming Arch support validation.
+
+**CachyOS live evidence (2026-12-03):** On CachyOS kernel `6.18.66-1-cachyos-lts`, OpenSSH `10.6p2` / OpenSSL `4.1.1`, and systemd `262.2`, a temporary sshd configured with `ListenAddress 127.0.0.1`, port `22222`, and `UsePAM no` was launched in the foreground through `systemd-cat --identifier=sshd` using its absolute executable path. The test account name `ls-sentinel-probe` did not exist. Five loopback SSH attempts produced five `Invalid user` notices and five `Failed password for invalid user` journal records. `watch-auth --threshold 5` emitted ten parsed events and one `LS-AUTH-SSH-001` medium alert for `127.0.0.1`, with `observed_failures=5`, `threshold=5`, and username `ls-sentinel-probe`. Shutdown summary: 10 events, 1 alert, 22 ignored, 0 malformed, 0 late-event drops, 0 source-capacity drops, 1 source tracked. The test listener was confirmed absent after shutdown. The daemon was loopback-only and temporary; system sshd, global SSH configuration, PAM policy, firewall, users, and groups were not changed. The SSH client displayed `Too many authentication failures` disconnects; despite that client-side message, server journal and watcher output confirmed five failed-password events. The test's journal records carried `SYSLOG_IDENTIFIER=sshd` and `_SYSTEMD_UNIT=session-2.scope` due to the `systemd-cat` launch; parser acceptance was via the identifier.
 
 **Safety gate:** do not start the system SSH service, bind the test server to a non-loopback address, change global SSH configuration, alter firewall rules, create accounts, or change group membership. If the temporary isolated test cannot be performed safely with the available environment, stop and document the blocker rather than weakening system security.
 
@@ -93,4 +95,4 @@ Process-tree correlation, persistence inventory, auditd, eBPF, network telemetry
 
 ## Current continuation point
 
-The Rust foundation and live SSH burst detector are implemented on `feat/rust-foundation`. CI and the user's local format, Clippy, and test checks passed (35 tests total). On the user's CachyOS host, journal access worked, the live watcher started and stopped cleanly, and the default sshd configuration passed `sshd -t`. The system SSH service is inactive/disabled; no SSH listener was present during preflight. Actual live SSH event ingestion and alert emission remain unverified. Continue from Phase B item 3, using the evidence ledger in `CHECKLIST.md`.
+The Rust foundation, fixture pipeline, and live SSH burst detector are implemented on `feat/rust-foundation`. CI and user-local format, Clippy, and test checks passed (35 tests total). CachyOS live end-to-end validation is now demonstrated: five loopback failed-password records were parsed, the threshold-five `LS-AUTH-SSH-001` alert was emitted, and the watcher shut down with zero malformed, late, or source-capacity drops. See the evidence ledger in `CHECKLIST.md`. Continue with clean Arch runtime validation before claiming Arch support, then proceed to Phase C collector health and reliability. The generated local `Cargo.lock` remains untracked and requires a deliberate decision; preserve it meanwhile.
