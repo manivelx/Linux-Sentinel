@@ -7,7 +7,7 @@
 ## Project governance and continuity
 
 - [x] Establish this development plan and checklist as canonical project tracking documents. Evidence: added under `docs/development/` on `feat/rust-foundation`.
-- [ ] Review both documents at the start of every work session.
+- [x] Review both documents at the start of this work session. Evidence: re-read `PLAN.md` and this checklist on 2026-12-03.
 - [ ] Keep this checklist, README, ROADMAP, and architecture documentation synchronized after each meaningful change.
 - [ ] Preserve branch restrictions, user stashes, local data, and system configuration.
 
@@ -18,6 +18,7 @@
 - [x] Incremental live SSH failure-burst detector implemented with bounded source state.
 - [x] Parser/rule/CLI/integration tests cover the implemented foundation.
 - [x] GitHub Actions CI passed for commit `0a6ca82d394cfa2dc18a64e8d9fa435b0566cf77`. Evidence: CI run `47105148056`, conclusion `success`.
+- [x] GitHub Actions CI passed for commit `60deb694e0896d8096fd1e46551864d2751f2456`. Evidence: CI run `47151916164`, conclusion `success` (verified 2026-12-03).
 - [x] User-local `cargo fmt --all -- --check` passed.
 - [x] User-local `cargo clippy --all-targets --all-features -- -D warnings` passed.
 - [x] User-local `cargo test --all-targets --all-features` passed: 30 library + 4 CLI + 1 integration = 35 passed, 0 failed.
