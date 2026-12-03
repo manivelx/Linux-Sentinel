@@ -347,6 +347,22 @@ mod tests {
         assert!(d.process(&failure(21, "192.0.2.1", "a")).is_some());
     }
     #[test]
+    fn live_detector_keeps_source_windows_separate() {
+        let mut d = SshFailureBurstDetector::new(2, 10, 8).unwrap();
+        assert!(d.process(&failure(1, "192.0.2.1", "a")).is_none());
+        assert!(d.process(&failure(2, "192.0.2.2", "b")).is_none());
+        assert!(d.process(&failure(3, "192.0.2.1", "a")).is_some());
+        assert!(d.process(&failure(4, "192.0.2.2", "b")).is_some());
+    }
+
+    #[test]
+    fn live_detector_ignores_non_failure_events() {
+        let mut d = SshFailureBurstDetector::new(2, 10, 8).unwrap();
+        assert!(d.process(&success(1, "192.0.2.1")).is_none());
+        assert_eq!(d.tracked_sources(), 0);
+    }
+
+    #[test]
     fn live_detector_sorts_bounded_out_of_order_events() {
         let mut d = SshFailureBurstDetector::new(3, 10, 8).unwrap();
         assert!(d.process(&failure(3, "192.0.2.1", "c")).is_none());
