@@ -17,11 +17,14 @@ use clap::{Parser, Subcommand};
 use linux_sentinel::{
     auth::parse_journal_record,
     config::SentinelConfig,
-    rules::detect_ssh_failure_bursts,
+    rules::{detect_ssh_failure_bursts, SshFailureBurstDetector},
 };
 
 const DEFAULT_MAX_EVENT_BYTES: usize = 65_536;
 const DEFAULT_QUEUE_CAPACITY: usize = 1_024;
+const DEFAULT_SSH_FAILURE_THRESHOLD: usize = 5;
+const DEFAULT_SSH_FAILURE_WINDOW_SECONDS: u64 = 300;
+const DEFAULT_MAX_TRACKED_SOURCES: usize = 4_096;
 
 #[derive(Debug, Parser)]
 #[command(name = "linux-sentinel", version, about = "Local-first Linux host security monitor")]
@@ -71,6 +74,15 @@ enum Command {
         /// Maximum number of records buffered between reader and parser.
         #[arg(long, default_value_t = DEFAULT_QUEUE_CAPACITY)]
         queue_capacity: usize,
+        /// Failed SSH logins from one address needed to emit a live alert.
+        #[arg(long, default_value_t = DEFAULT_SSH_FAILURE_THRESHOLD)]
+        threshold: usize,
+        /// Rolling event-time window in seconds for live SSH detection.
+        #[arg(long, default_value_t = DEFAULT_SSH_FAILURE_WINDOW_SECONDS)]
+        window_seconds: u64,
+        /// Maximum number of source addresses tracked concurrently.
+        #[arg(long, default_value_t = DEFAULT_MAX_TRACKED_SOURCES)]
+        max_tracked_sources: usize,
     },
 }
 
@@ -154,11 +166,14 @@ fn validate_max_event_bytes(max_event_bytes: usize) -> Result<()> {
     Ok(())
 }
 
-fn run_live_auth_watch(max_event_bytes: usize, queue_capacity: usize) -> Result<()> {
+fn run_live_auth_watch(max_event_bytes: usize, queue_capacity: usize, threshold: usize, window_seconds: u64, max_tracked_sources: usize) -> Result<()> {
     validate_max_event_bytes(max_event_bytes)?;
     if !(16..=65_536).contains(&queue_capacity) {
         anyhow::bail!("--queue-capacity must be between 16 and 65536");
     }
+    let window_micros = window_seconds.checked_mul(1_000_000)
+        .context("--window-seconds is too large")?;
+    let mut detector = SshFailureBurstDetector::new(threshold, window_micros, max_tracked_sources)?;
 
     let stopping = Arc::new(AtomicBool::new(false));
     let signal_flag = Arc::clone(&stopping);
@@ -202,6 +217,7 @@ fn run_live_auth_watch(max_event_bytes: usize, queue_capacity: usize) -> Result<
 
     eprintln!("Watching new journald authentication records. Press Ctrl-C to stop.");
     let mut parsed = 0usize;
+    let mut alerts = 0usize;
     let mut ignored = 0usize;
     let mut malformed = 0usize;
     let mut read_failure = None;
@@ -270,7 +286,7 @@ fn run_live_auth_watch(max_event_bytes: usize, queue_capacity: usize) -> Result<
         anyhow::bail!("journalctl exited unexpectedly with status {status}");
     }
 
-    eprintln!("Watch stopped: {parsed} events, {ignored} ignored, {malformed} malformed");
+    eprintln!("Watch stopped: {parsed} events, {alerts} alerts, {ignored} ignored, {malformed} malformed, {} late events dropped, {} events dropped at source capacity, {} sources tracked", detector.late_dropped_events(), detector.capacity_dropped_events(), detector.tracked_sources());
     Ok(())
 }
 
@@ -279,7 +295,7 @@ fn main() -> Result<()> {
         Command::Status => {
             println!("Linux Sentinel {}", env!("CARGO_PKG_VERSION"));
             println!("Implementation: Rust foundation + authentication parser");
-            println!("SSH failure-burst rule: implemented (offline analysis)");
+            println!("SSH failure-burst rule: implemented (offline and live)");
             println!("Live journald watcher: implemented (read-only)");
             println!("File integrity collector: not implemented");
             println!("Automatic remediation: disabled");
@@ -346,6 +362,10 @@ fn main() -> Result<()> {
                 match parse_journal_record(line, max_event_bytes) {
                     Ok(Some(event)) => {
                         println!("{}", serde_json::to_string(&event)?);
+                        if let Some(alert) = detector.process(&event) {
+                            println!("{}", serde_json::to_string(&alert)?);
+                            alerts += 1;
+                        }
                         parsed += 1;
                     }
                     Ok(None) => ignored += 1,
@@ -427,7 +447,10 @@ fn main() -> Result<()> {
         Command::WatchAuth {
             max_event_bytes,
             queue_capacity,
-        } => run_live_auth_watch(max_event_bytes, queue_capacity)?,
+            threshold,
+            window_seconds,
+            max_tracked_sources,
+        } => run_live_auth_watch(max_event_bytes, queue_capacity, threshold, window_seconds, max_tracked_sources)?,
     }
 
     Ok(())

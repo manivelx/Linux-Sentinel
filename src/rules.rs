@@ -115,6 +115,94 @@ pub fn detect_ssh_failure_bursts(
     Ok(alerts)
 }
 
+
+/// Bounded incremental SSH failure-burst detector for live event streams.
+#[derive(Debug, Clone)]
+pub struct SshFailureBurstDetector {
+    threshold: usize,
+    window_micros: u64,
+    max_sources: usize,
+    max_seen_timestamp: Option<u64>,
+    sources: BTreeMap<String, LiveSourceWindow>,
+    late_dropped_events: u64,
+    capacity_dropped_events: u64,
+}
+#[derive(Debug, Clone)]
+struct FailureSample { timestamp_micros: u64, username: Option<String> }
+#[derive(Debug, Clone, Default)]
+struct LiveSourceWindow {
+    failures: VecDeque<FailureSample>,
+    alerted: bool,
+    last_seen_micros: u64,
+}
+impl SshFailureBurstDetector {
+    pub fn new(threshold: usize, window_micros: u64, max_sources: usize) -> Result<Self> {
+        if threshold < 2 { bail!("SSH failure threshold must be at least 2"); }
+        if window_micros == 0 { bail!("SSH failure window must be greater than zero"); }
+        if max_sources == 0 { bail!("maximum tracked SSH sources must be greater than zero"); }
+        Ok(Self {
+            threshold, window_micros, max_sources, max_seen_timestamp: None,
+            sources: BTreeMap::new(), late_dropped_events: 0, capacity_dropped_events: 0,
+        })
+    }
+
+    /// Evaluate one event. Bounded out-of-order timestamps are sorted per source.
+    /// Events older than the global event-time watermark are counted and ignored.
+    pub fn process(&mut self, event: &SecurityEvent) -> Option<Alert> {
+        if event.kind != AuthEventKind::SshLoginFailed { return None; }
+        let (Some(timestamp), Some(address)) = (event.timestamp_micros, event.remote_address.as_ref()) else {
+            return None;
+        };
+        let latest = self.max_seen_timestamp.map_or(timestamp, |seen| seen.max(timestamp));
+        let watermark = latest.saturating_sub(self.window_micros);
+        self.max_seen_timestamp = Some(latest);
+
+        for state in self.sources.values_mut() {
+            while state.failures.front().is_some_and(|sample| sample.timestamp_micros < watermark) {
+                state.failures.pop_front();
+            }
+            if state.failures.len() < self.threshold { state.alerted = false; }
+        }
+        self.sources.retain(|_, state| state.last_seen_micros >= watermark);
+
+        if timestamp < watermark {
+            self.late_dropped_events = self.late_dropped_events.saturating_add(1);
+            return None;
+        }
+        if !self.sources.contains_key(address) && self.sources.len() >= self.max_sources {
+            self.capacity_dropped_events = self.capacity_dropped_events.saturating_add(1);
+            return None;
+        }
+        let state = self.sources.entry(address.clone()).or_default();
+        state.last_seen_micros = state.last_seen_micros.max(timestamp);
+        let sample = FailureSample { timestamp_micros: timestamp, username: event.username.clone() };
+        let insert_at = state.failures.iter()
+            .position(|existing| existing.timestamp_micros > timestamp)
+            .unwrap_or(state.failures.len());
+        state.failures.insert(insert_at, sample);
+        while state.failures.len() > self.threshold { state.failures.pop_front(); }
+        if state.failures.len() < self.threshold || state.alerted { return None; }
+
+        let mut usernames: Vec<String> = state.failures.iter()
+            .filter_map(|sample| sample.username.clone()).collect();
+        usernames.sort();
+        usernames.dedup();
+        let alert = Alert {
+            schema_version: 1, rule_id: SSH_FAILURE_BURST_RULE_ID.to_owned(), rule_version: 1,
+            severity: Severity::Medium, source_address: address.clone(),
+            observed_failures: state.failures.len(), threshold: self.threshold,
+            window_start_micros: state.failures.front().map_or(timestamp, |s| s.timestamp_micros),
+            window_end_micros: state.failures.back().map_or(timestamp, |s| s.timestamp_micros),
+            usernames,
+        };
+        state.alerted = true;
+        Some(alert)
+    }
+    pub fn late_dropped_events(&self) -> u64 { self.late_dropped_events }
+    pub fn capacity_dropped_events(&self) -> u64 { self.capacity_dropped_events }
+    pub fn tracked_sources(&self) -> usize { self.sources.len() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,6 +309,53 @@ mod tests {
         assert_eq!(alerts.len(), 1);
         assert_eq!(alerts[0].window_start_micros, 1);
         assert_eq!(alerts[0].window_end_micros, 3);
+    }
+
+
+    #[test]
+    fn live_detector_alerts_at_threshold_and_only_once() {
+        let mut d = SshFailureBurstDetector::new(3, 10, 8).unwrap();
+        assert!(d.process(&failure(1, "192.0.2.1", "alice")).is_none());
+        assert!(d.process(&failure(2, "192.0.2.1", "bob")).is_none());
+        let alert = d.process(&failure(3, "192.0.2.1", "root")).unwrap();
+        assert_eq!(alert.observed_failures, 3);
+        assert_eq!((alert.window_start_micros, alert.window_end_micros), (1, 3));
+        assert_eq!(alert.usernames, vec!["alice", "bob", "root"]);
+        assert!(d.process(&failure(4, "192.0.2.1", "admin")).is_none());
+    }
+    #[test]
+    fn live_detector_rearms_after_window_expires_below_threshold() {
+        let mut d = SshFailureBurstDetector::new(2, 10, 8).unwrap();
+        assert!(d.process(&failure(1, "192.0.2.1", "a")).is_none());
+        assert!(d.process(&failure(2, "192.0.2.1", "a")).is_some());
+        assert!(d.process(&failure(20, "192.0.2.1", "a")).is_none());
+        assert!(d.process(&failure(21, "192.0.2.1", "a")).is_some());
+    }
+    #[test]
+    fn live_detector_sorts_bounded_out_of_order_events() {
+        let mut d = SshFailureBurstDetector::new(3, 10, 8).unwrap();
+        assert!(d.process(&failure(3, "192.0.2.1", "c")).is_none());
+        assert!(d.process(&failure(1, "192.0.2.1", "a")).is_none());
+        let alert = d.process(&failure(2, "192.0.2.1", "b")).unwrap();
+        assert_eq!((alert.window_start_micros, alert.window_end_micros), (1, 3));
+    }
+    #[test]
+    fn live_detector_counts_events_older_than_watermark() {
+        let mut d = SshFailureBurstDetector::new(2, 10, 8).unwrap();
+        assert!(d.process(&failure(100, "192.0.2.1", "a")).is_none());
+        assert!(d.process(&failure(111, "192.0.2.2", "b")).is_none());
+        assert!(d.process(&failure(100, "192.0.2.1", "late")).is_none());
+        assert_eq!(d.late_dropped_events(), 1);
+    }
+    #[test]
+    fn live_detector_bounds_source_count_and_expires_idle_state() {
+        let mut d = SshFailureBurstDetector::new(2, 10, 1).unwrap();
+        assert!(d.process(&failure(1, "192.0.2.1", "a")).is_none());
+        assert!(d.process(&failure(2, "192.0.2.2", "b")).is_none());
+        assert_eq!(d.capacity_dropped_events(), 1);
+        assert!(d.process(&failure(20, "192.0.2.3", "c")).is_none());
+        assert_eq!(d.tracked_sources(), 1);
+        assert_eq!(d.capacity_dropped_events(), 1);
     }
 
     #[test]

@@ -18,6 +18,7 @@ The `feat/rust-foundation` branch contains:
 - Bounded fixture replay with JSON Lines event output.
 - Deterministic SSH failure-burst detection by source address and event time.
 - Read-only live journald follow mode using a fixed `journalctl` invocation, a bounded reader thread/channel, and Ctrl-C shutdown.
+- Incremental live SSH failure-burst detection with bounded per-source history and a configurable source-state cap.
 - Unit and fixture-to-alert integration tests.
 
 **Important:** live journal access is implemented but has not yet been validated on clean Arch and CachyOS installations. FIM and persistent storage are not implemented. The parser recognises only tested message patterns and is not a complete audit trail.
@@ -48,7 +49,15 @@ Follow new journal entries live (read-only):
 cargo run -- watch-auth
 ```
 
-The live watcher starts `journalctl --follow --lines=0 --output=json --no-pager` without a shell, parses only recognised SSH/sudo events, uses a bounded inter-thread queue, and stops on Ctrl-C. It requires the current user to have permission to read the relevant journal entries. Do not add users to privileged groups automatically; verify the local permission policy first.
+The live watcher starts `journalctl --follow --lines=0 --output=json --no-pager` without a shell, parses recognised SSH/sudo events, and evaluates `LS-AUTH-SSH-001` incrementally. Event JSON and alert JSON are written as JSON Lines to stdout; the `rule_id` field identifies alerts. The watcher uses a bounded queue, retains at most the configured threshold of failures per source, and tracks at most 4,096 sources by default. Events older than the event-time watermark and new sources arriving at capacity are counted and skipped. The final stderr summary reports these counters. The watcher requires permission to read relevant journal entries. Do not add users to privileged groups automatically; verify local policy first.
+
+Configure live detection limits:
+
+```bash
+cargo run -- watch-auth --threshold 5 --window-seconds 300 --max-tracked-sources 4096
+```
+
+The live detector tolerates out-of-order timestamps within its rolling event-time window. It ignores records older than the watermark rather than emitting historical alerts. Source-state capacity is a safety bound; when full, new source addresses are not tracked until older state expires.
 
 Analyse SSH failure bursts using the default threshold of 5 failures per source in 300 seconds:
 

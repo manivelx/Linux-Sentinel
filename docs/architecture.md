@@ -19,8 +19,8 @@ The repository currently contains:
   without a shell and parses its JSON output.
 
 Clean-install journal permissions and runtime behaviour still require verification
-on Arch Linux and CachyOS. The watcher streams typed events; live rule evaluation
-and persistent storage are not implemented. FIM is also not implemented.
+on Arch Linux and CachyOS. The watcher evaluates the SSH failure-burst rule live;
+persistent storage and FIM are not implemented.
 
 ## Authentication data paths
 
@@ -53,20 +53,31 @@ journalctl --follow --lines=0 --output=json --no-pager
         |
  JSON record validation and parser
         |
- typed SecurityEvent JSON Lines output
+ typed SecurityEvent
+        |
+        bounded incremental SSH failure-burst detector
+        |
+        event / alert JSON Lines output
 ```
 
 The live command uses a fixed executable and fixed arguments; no shell or
 user-controlled command string is involved. It is read-only and requires the
-current user to have access to the relevant journal entries. Queue capacity and
-record size are bounded. Ctrl-C triggers child-process shutdown.
+current user to have access to the relevant journal entries. Queue capacity,
+record size, per-source failure history, and tracked source count are bounded.
+The incremental detector tolerates out-of-order timestamps inside a global
+event-time watermark; older events and new sources at capacity are counted and
+skipped. Ctrl-C triggers child-process shutdown.
 
 The first offline rule, `LS-AUTH-SSH-001`, groups failed SSH password events by
 source address. Its default threshold is five failures in a rolling 300-second
 window. It emits one medium-severity alert when the source crosses the threshold,
 and re-arms after the rolling window falls below the threshold. This is a heuristic
 signal; it does not establish attacker intent or guarantee detection of every
-authentication attack. Live evaluation of this rule is a follow-up task.
+authentication attack. Live evaluation uses the same alert schema and threshold/window defaults. The
+live implementation keeps at most the threshold's newest failures per source
+and enforces a configurable maximum number of tracked source addresses. It
+ignores events older than the event-time watermark rather than producing
+historical alerts.
 
 ## Event model
 

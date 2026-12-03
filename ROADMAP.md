@@ -1,6 +1,6 @@
 # Linux Sentinel Roadmap
 
-**Current status:** Early development. Arch Linux and CachyOS are the first platform targets. The Rust CLI, validated configuration, typed authentication events, offline journal parser/replay, SSH failure-burst rule, and read-only live journald follow mode are implemented on `feat/rust-foundation`. Clean-install permission validation and FIM remain pending.
+**Current status:** Early development. Arch Linux and CachyOS are the first platform targets. The Rust CLI, validated configuration, typed authentication events, offline journal parser/replay, SSH failure-burst rule, read-only live journald follow mode, and bounded incremental live SSH detection are implemented on `feat/rust-foundation`. Clean-install permission validation and FIM remain pending.
 
 ## Phase 0 — Platform and threat-model decisions
 
@@ -39,7 +39,8 @@
 - [x] Add CLI analysis command with configurable threshold and time window.
 - [x] Implement read-only live journald follow mode using a fixed journalctl command (no shell).
 - [ ] Validate live collector permissions, shutdown, and failure modes on Arch Linux and CachyOS.
-- [ ] Add live SSH detection output and additional rules with benign/negative fixtures.
+- [x] Add live SSH detection output using the shared alert schema and bounded incremental state.
+- [ ] Add additional rules with benign/negative fixtures.
 - [ ] Track live collector health and dropped-event counters.
 
 **Acceptance gate:** fixture produces expected alert; benign fixture does not; malformed log input does not crash the process; live collector permissions and failure modes are documented and verified.
