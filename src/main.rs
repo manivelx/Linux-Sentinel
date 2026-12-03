@@ -238,6 +238,10 @@ fn run_live_auth_watch(max_event_bytes: usize, queue_capacity: usize, threshold:
                 match parse_journal_record(line, max_event_bytes) {
                     Ok(Some(event)) => {
                         println!("{}", serde_json::to_string(&event)?);
+                        if let Some(alert) = detector.process(&event) {
+                            println!("{}", serde_json::to_string(&alert)?);
+                            alerts += 1;
+                        }
                         parsed += 1;
                     }
                     Ok(None) => ignored += 1,
@@ -362,10 +366,6 @@ fn main() -> Result<()> {
                 match parse_journal_record(line, max_event_bytes) {
                     Ok(Some(event)) => {
                         println!("{}", serde_json::to_string(&event)?);
-                        if let Some(alert) = detector.process(&event) {
-                            println!("{}", serde_json::to_string(&alert)?);
-                            alerts += 1;
-                        }
                         parsed += 1;
                     }
                     Ok(None) => ignored += 1,
